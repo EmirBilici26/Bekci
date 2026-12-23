@@ -13,6 +13,11 @@ namespace Bekci.AI
         bool IsWalkable(int x, int y);
         /// <summary>Hücreye girme maliyet çarpanı (1 = normal zemin, ıslak zemin daha yüksek). En az 1 olmalı.</summary>
         float GetCost(int x, int y);
+        /// <summary>
+        /// Yürünebilir iki komşu hücre arasında geçilebilir mi? Yüksek basamak ya da korkuluk varsa hayır.
+        /// Düz haritalarda her zaman evet.
+        /// </summary>
+        bool CanStep(int x, int y, int dx, int dy) => true;
     }
 
     /// <summary>
@@ -90,6 +95,7 @@ namespace Bekci.AI
                     bool diagonal = k >= 4;
                     if (diagonal && (!grid.IsWalkable(cx + dx[k], cy) || !grid.IsWalkable(cx, cy + dy[k])))
                         continue; // köşe kesme
+                    if (!grid.CanStep(cx, cy, dx[k], dy[k])) continue; // yükseklik farkı / korkuluk
 
                     int ni = ny * w + nx;
                     if (closed[ni]) continue;
