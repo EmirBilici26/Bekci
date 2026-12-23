@@ -27,6 +27,10 @@ namespace Bekci.AI
         [Header("Katmanlar")]
         public LayerMask obstacleMask;
         public LayerMask floorCostMask;
+        [Tooltip("Üzerinde yürünen zemin (rampa, platform, tepe). Hücre yüksekliği buradan okunur.")]
+        public LayerMask groundMask;
+        [Tooltip("Komşu iki hücre arasında yürünebilen en büyük yükseklik farkı")]
+        [Min(0f)] public float maxStepHeight = 0.5f;
 
         [Header("F1 görünümü")]
         public bool drawCostCells = true;
@@ -39,6 +43,10 @@ namespace Bekci.AI
 
         bool[] walkable;
         float[] cost;
+        float[] ground;   // hücre ortasındaki zemin yüksekliği
+        byte[] links;     // 8 komşuya geçiş bitleri (LinkDx/LinkDy sırasıyla)
+        static readonly int[] LinkDx = { 1, -1, 0, 0, 1, 1, -1, -1 };
+        static readonly int[] LinkDy = { 0, 0, 1, -1, 1, -1, 1, -1 };
         readonly Collider[] overlapBuffer = new Collider[8];
         readonly List<Vector2Int> cellPath = new List<Vector2Int>();
         Bounds lastChanged;
@@ -53,6 +61,7 @@ namespace Bekci.AI
             Instance = this;
             if (obstacleMask.value == 0) obstacleMask = LayerMask.GetMask("Engel");
             if (floorCostMask.value == 0) floorCostMask = LayerMask.GetMask("Zemin");
+            if (groundMask.value == 0) groundMask = LayerMask.GetMask("Yer");
         }
 
         // Start: tüm Awake'ler (kapıların collider ayarı dahil) bittikten sonra tara.
@@ -66,6 +75,21 @@ namespace Bekci.AI
         public bool IsWalkable(int x, int y) => walkable[y * width + x];
         public float GetCost(int x, int y) => cost[y * width + x];
 
+        public bool CanStep(int x, int y, int dx, int dy)
+        {
+            for (int k = 0; k < 8; k++)
+                if (LinkDx[k] == dx && LinkDy[k] == dy) return (links[y * width + x] & (1 << k)) != 0;
+            return false;
+        }
+
+        /// <summary>Verilen noktanın altındaki zemin yüksekliği (zemin yoksa ızgaranın tabanı).</summary>
+        public float GroundHeight(float x, float z)
+        {
+            var from = new Vector3(x, origin.y + 10f, z);
+            return Physics.Raycast(from, Vector3.down, out RaycastHit hit, 20f, groundMask, QueryTriggerInteraction.Ignore)
+                ? hit.point.y : origin.y;
+        }
+
         public bool InBounds(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < width && c.y < height;
 
         public Vector2Int WorldToCell(Vector3 p)
@@ -76,7 +100,8 @@ namespace Bekci.AI
 
         public Vector3 CellToWorld(Vector2Int c)
         {
-            return new Vector3(origin.x + (c.x + 0.5f) * cellSize, origin.y, origin.z + (c.y + 0.5f) * cellSize);
+            float y = ground != null && InBounds(c) ? ground[c.y * width + c.x] : origin.y;
+            return new Vector3(origin.x + (c.x + 0.5f) * cellSize, y, origin.z + (c.y + 0.5f) * cellSize);
         }
 
         /// <summary>Tüm ızgarayı tara.</summary>
@@ -87,6 +112,8 @@ namespace Bekci.AI
             {
                 walkable = new bool[n];
                 cost = new float[n];
+                ground = new float[n];
+                links = new byte[n];
             }
             Physics.SyncTransforms();
             ScanRect(0, 0, width - 1, height - 1);
@@ -114,8 +141,10 @@ namespace Bekci.AI
             {
                 for (int x = x0; x <= x1; x++)
                 {
-                    Vector3 c = CellToWorld(new Vector2Int(x, y)) + Vector3.up * 1f;
                     int i = y * width + x;
+                    Vector3 c = CellToWorld(new Vector2Int(x, y));
+                    c.y = ground[i] = GroundHeight(c.x, c.z);
+                    c.y += 1f;
                     walkable[i] = !Physics.CheckBox(c, halfExtents, Quaternion.identity, obstacleMask,
                         QueryTriggerInteraction.Ignore);
 
@@ -130,6 +159,28 @@ namespace Bekci.AI
                     cost[i] = best;
                 }
             }
+
+            // Komşu geçişleri: çevredeki bir sıra hücrenin bağı da değişebilir
+            for (int y = Mathf.Max(0, y0 - 1); y <= Mathf.Min(height - 1, y1 + 1); y++)
+            for (int x = Mathf.Max(0, x0 - 1); x <= Mathf.Min(width - 1, x1 + 1); x++)
+                links[y * width + x] = ScanLinks(x, y);
+        }
+
+        byte ScanLinks(int x, int y)
+        {
+            int i = y * width + x;
+            if (!walkable[i]) return 0;
+            byte bits = 0;
+            Vector3 from = CellToWorld(new Vector2Int(x, y)) + Vector3.up * 0.5f;
+            for (int k = 0; k < 8; k++)
+            {
+                var n = new Vector2Int(x + LinkDx[k], y + LinkDy[k]);
+                if (!InBounds(n) || !IsWalkable(n.x, n.y)) continue;
+                if (Mathf.Abs(ground[n.y * width + n.x] - ground[i]) > maxStepHeight) continue;
+                if (Physics.Linecast(from, CellToWorld(n) + Vector3.up * 0.5f, obstacleMask, QueryTriggerInteraction.Ignore)) continue;
+                bits |= (byte)(1 << k);
+            }
+            return bits;
         }
 
         /// <summary>Hücre engelliyse çevresindeki en yakın yürünebilir hücreyi bul.</summary>
@@ -187,7 +238,7 @@ namespace Bekci.AI
             if (goalExact)
             {
                 Vector3 exact = to;
-                exact.y = origin.y;
+                exact.y = GroundHeight(to.x, to.z);
                 result[result.Count - 1] = exact;
             }
             return true;

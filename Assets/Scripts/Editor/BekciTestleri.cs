@@ -33,6 +33,10 @@ namespace Bekci.EditorTools
 
             public bool IsWalkable(int x, int y) => walk[x, y];
             public float GetCost(int x, int y) => cost[x, y];
+
+            public float[,] ground; // boşsa düz harita
+            public bool CanStep(int x, int y, int dx, int dy) =>
+                ground == null || Mathf.Abs(ground[x + dx, y + dy] - ground[x, y]) <= 0.5f;
         }
 
         static int passed, failed;
@@ -50,6 +54,7 @@ namespace Bekci.EditorTools
             passed = failed = 0;
             log = new StringBuilder();
             AStarTests();
+            HeightTests();
             GoapTests();
             string summary = $"Testler: {passed} geçti, {failed} kaldı";
             Debug.Log($"[Test] {summary}\n{log}");
@@ -158,6 +163,21 @@ namespace Bekci.EditorTools
         }
 
         // ---------------- GOAP ----------------
+        /// <summary>Yükseklik: 1 birimlik platforma yalnızca rampadan çıkılabilmeli.</summary>
+        static void HeightTests()
+        {
+            var g = new ArrayGrid(7, 5) { ground = new float[7, 5] };
+            for (int x = 4; x < 7; x++) for (int y = 0; y < 5; y++) g.ground[x, y] = 1f;
+            g.ground[2, 4] = 0.35f; g.ground[3, 4] = 0.7f; // tek rampa: y=4 sırası
+            var path = new List<Vector2Int>();
+            bool ok = AStar.FindPath(g, new Vector2Int(0, 0), new Vector2Int(6, 0), path, out _);
+            Check(ok && path.Contains(new Vector2Int(2, 4)) && path.Contains(new Vector2Int(3, 4)),
+                "A* platforma rampadan çıkıyor", $"({path.Count} hücre)");
+            g.ground[3, 4] = 0f;
+            ok = AStar.FindPath(g, new Vector2Int(0, 0), new Vector2Int(6, 0), path, out _);
+            Check(!ok, "A* rampasız platforma tırmanmıyor");
+        }
+
         static void GoapTests()
         {
             // G-03: 3 eylemlik basit plan; pahalı kısa yol (pencere) yerine ucuz uzun yol

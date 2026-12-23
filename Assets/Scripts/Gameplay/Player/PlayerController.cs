@@ -44,6 +44,9 @@ namespace Bekci.Oyun
         CharacterController controller;
         InputActionMap playerMap;
         InputAction moveAction, sprintAction, interactAction;
+        // İvmelenme bu değerden sürdürülür. controller.velocity'den geri okunmamalı: yüksek FPS'te ilk adım
+        // minMoveDistance'ın altında kalıp yok sayılır, hız her kare sıfırlanır ve oyuncu hiç kalkamaz.
+        Vector3 horizontalVelocity;
         float verticalSpeed;
         float noiseTimer;
         float lastNoiseLogTime = -10f;
@@ -99,14 +102,15 @@ namespace Bekci.Oyun
 
             float targetSpeed = (wantsSprint ? sprintSpeed : walkSpeed) * wishDir.magnitude;
             Vector3 targetVelocity = wishDir.sqrMagnitude > 0.0001f ? wishDir.normalized * targetSpeed : Vector3.zero;
-            Vector3 horizontal = Vector3.MoveTowards(new Vector3(Velocity.x, 0f, Velocity.z), targetVelocity, acceleration * dt);
+            horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, targetVelocity, acceleration * dt);
 
-            verticalSpeed = controller.isGrounded ? -1f : verticalSpeed + gravity * dt;
-            controller.Move((horizontal + Vector3.up * verticalSpeed) * dt);
+            // Yerdeyken aşağı bastır: koşarak rampadan inerken havalanmasın
+            verticalSpeed = controller.isGrounded ? -4f : verticalSpeed + gravity * dt;
+            controller.Move((horizontalVelocity + Vector3.up * verticalSpeed) * dt);
             Velocity = new Vector3(controller.velocity.x, 0f, controller.velocity.z);
 
-            if (horizontal.sqrMagnitude > 0.01f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(horizontal), turnSpeed * dt);
+            if (horizontalVelocity.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(horizontalVelocity), turnSpeed * dt);
 
             IsSprinting = wantsSprint && Velocity.magnitude > walkSpeed + 0.2f;
             UpdateNoise(dt);
@@ -149,6 +153,7 @@ namespace Bekci.Oyun
             transform.SetPositionAndRotation(position, rotation);
             controller.enabled = true;
             Velocity = Vector3.zero;
+            horizontalVelocity = Vector3.zero;
             verticalSpeed = 0f;
         }
 

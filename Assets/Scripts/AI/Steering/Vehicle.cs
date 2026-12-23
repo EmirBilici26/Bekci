@@ -26,6 +26,11 @@ namespace Bekci.AI
         public LayerMask obstacleMask;
         [Min(0.05f)] public float radius = 0.35f;
 
+        [Header("Zemin (rampa, platform)")]
+        public LayerMask groundMask;
+        [Tooltip("Zemin yüksekliğine uyum hızı (birim/sn)")]
+        [Min(0f)] public float groundFollowSpeed = 6f;
+
         public Vector3 Velocity { get; private set; }
         public float Speed => Velocity.magnitude;
         public Vector3 Position => transform.position;
@@ -39,6 +44,7 @@ namespace Bekci.AI
         void Awake()
         {
             if (obstacleMask.value == 0) obstacleMask = LayerMask.GetMask("Engel");
+            if (groundMask.value == 0) groundMask = LayerMask.GetMask("Yer");
         }
 
         /// <summary>Bu kare için steering kuvveti ekle (birden fazla davranış toplanabilir).</summary>
@@ -57,7 +63,7 @@ namespace Bekci.AI
         public void Teleport(Vector3 position, Quaternion rotation)
         {
             Stop();
-            transform.SetPositionAndRotation(position, rotation);
+            transform.SetPositionAndRotation(FollowGround(position, float.PositiveInfinity), rotation);
         }
 
         /// <summary>Bir noktaya doğru yerinde dön (dururken etrafa bakmak için).</summary>
@@ -85,13 +91,22 @@ namespace Bekci.AI
 
             Vector3 move = SlideAlongWalls(velocity * dt);
             Velocity = move / dt;
-            transform.position += move;
+            transform.position = FollowGround(transform.position + move, groundFollowSpeed * dt);
 
             if (velocity.sqrMagnitude > 0.04f)
             {
                 Quaternion look = Quaternion.LookRotation(velocity);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, look, turnSpeed * dt);
             }
+        }
+
+        /// <summary>Steering yatay düzlemde çalışır; yükseklik yalnızca alttaki zeminden gelir.</summary>
+        Vector3 FollowGround(Vector3 position, float maxDelta)
+        {
+            if (Physics.Raycast(position + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 5f, groundMask,
+                    QueryTriggerInteraction.Ignore))
+                position.y = Mathf.MoveTowards(position.y, hit.point.y, maxDelta);
+            return position;
         }
 
         /// <summary>Hareket yönünde engel varsa hareketin duvara dik bileşenini siler.</summary>
