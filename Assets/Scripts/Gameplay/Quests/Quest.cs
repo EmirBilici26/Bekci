@@ -39,6 +39,9 @@ namespace Bekci.Oyun
         public float StartTime { get; private set; }
         public int FailCount { get; private set; }
 
+        /// <summary>HUD'da gösterilecek ek durum (kalan süre vb.). Boşsa geçen süre gösterilir.</summary>
+        public virtual string StatusLine => null;
+
         public virtual void Begin()
         {
             IsActive = true;

@@ -29,12 +29,14 @@ namespace Bekci.Oyun
             if (quests != null)
             {
                 Quest q = quests.Current;
-                GUILayout.BeginArea(new Rect(10, 10, 430, 140), panel);
+                GUILayout.BeginArea(new Rect(10, 10, 480, 185), panel);
                 if (q != null)
                 {
                     GUILayout.Label($"{q.questTitle}  <size=13>· {q.regionName}</size>", title);
                     GUILayout.Label(q.objective, body);
-                    GUILayout.Label($"Süre: {Time.time - q.StartTime:0} sn   Yakalanma: {quests.CaptureCount}", body);
+                    string status = q.StatusLine ?? $"Süre: {Time.time - q.StartTime:0} sn";
+                    GUILayout.Label(status, body);
+                    GUILayout.Label($"Yakalanma: {quests.CaptureCount}", body);
                 }
                 else
                 {

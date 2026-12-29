@@ -20,6 +20,9 @@ namespace Bekci.EditorTools
         public static readonly Kiyafet Yardimci = new Kiyafet
         { key = "Yardimci", jacket = "UniformaYesil", trousers = "UniformaYesilKoyu", shirt = "Gomlek", hair = "SacKir", tie = "Kadife", moustache = true, flashlight = true };
 
+        public static readonly Kiyafet CirakHirsiz = new Kiyafet
+        { key = "Cirak", jacket = "Siyah", trousers = "DuvarUst", shirt = "Beyaz", hair = "Sac", tie = "Kadife" };
+
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
         static Transform Joint(string name, Transform parent, Vector3 pos)
@@ -166,7 +169,8 @@ namespace Bekci.EditorTools
         }
 
         /// <summary>Dört pervaneli güvenlik drone'u. GuardAI durumuna göre renk değiştirir.</summary>
-        public static DroneGorunumu Drone(Transform root)
+        /// <param name="lights">Sürü drone'larında ışık yok: 10 drone'un ışığı sahneyi yavaşlatır.</param>
+        public static DroneGorunumu Drone(Transform root, bool lights = true)
         {
             Transform body = Joint("Drone gövdesi", root, V(0, 0.3f, 0));
             Skin(body, "DroneGovde", b =>
@@ -237,10 +241,12 @@ namespace Bekci.EditorTools
 
             var g = root.gameObject.AddComponent<DroneGorunumu>();
             g.guard = root.GetComponent<GuardAI>();
+            g.flock = root.GetComponent<FlockDrone>();
             g.vehicle = root.GetComponent<Vehicle>();
             g.body = body;
             g.rotors = rotors;
             g.glow = new[] { eye.GetComponent<Renderer>(), strip.GetComponent<Renderer>() };
+            if (!lights) return g;
             // Açı görüş konisiyle (90°) aynı: ışığın düştüğü yer drone'un gördüğü yerdir
             g.scanLight = Lamp("Tarama ışığı", V(0, 0, 0.36f), Quaternion.Euler(12, 0, 0), LightType.Spot, 11f, 30f, 90f);
             g.scanLight.shadows = LightShadows.Hard;

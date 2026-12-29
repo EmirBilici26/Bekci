@@ -17,7 +17,7 @@ namespace Bekci.EditorTools
     /// renk ve dokular MuzeMalzemeleri.cs, karakterler KarakterModelleri.cs dosyasında.
     /// Harita: 84 × 60 birim, 5 bölge (proje önerisindeki harita taslağı), 4 bölge kapısı.
     /// Görev 1 (Bodrum: ıslak zemin, servis kapısı) ve Görev 2 (Heykel galerisi: 2 robot, sunucu odası) oynanabilir;
-    /// 3–5. bölgelerin görünüşü hazır, görevleri sonraki haftalarda.
+    /// Görev 3-4 MuzeGorev34.cs dosyasında eklenir; 5. bölgenin görünüşü hazır, görevi sonraki haftada.
     /// Sahneyi elle düzenlemeye başladıktan sonra bu menüyü tekrar çalıştırmayın: sahne baştan yazılır.
     /// </summary>
     public static partial class MuzeSahneKurucu
@@ -29,7 +29,7 @@ namespace Bekci.EditorTools
 
         static int layerEngel, layerOyuncu, layerNpc, layerZemin, layerYer;
 
-        [MenuItem("Bekci/Sahneyi Kur (Müze + Görev 1-2)", priority = 0)]
+        [MenuItem("Bekci/Sahneyi Kur (Müze + Görev 1-4)", priority = 0)]
         public static void BuildMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -174,7 +174,7 @@ namespace Bekci.EditorTools
             q2.regionName = "Heykel galerisi";
             q2.objective = "Güvenlik drone'ları hacklendi. Yakalanmadan kuzeydoğudaki sunucu odasına git ve terminalden (E) drone'ları sıfırla. " +
                            "Koşarsan (Shift) drone'lar duyar.";
-            q2.checkpoint = Point("Kayıt noktası", q2.transform, new Vector3(30.5f, 0.05f, 36f), 90f);
+            q2.checkpoint = Point("Kayıt noktası", q2.transform, Q2Checkpoint, 90f);
             q2.exitDoor = d23;
             q2.participants.Add(robotA);
             q2.participants.Add(robotB);
@@ -183,6 +183,7 @@ namespace Bekci.EditorTools
             qi.prompt = "Sunucu terminali: drone'ları sıfırla";
 
             qm.quests = new[] { q1, q2 };
+            AddQuests34();
 
             EnsureFolder("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);

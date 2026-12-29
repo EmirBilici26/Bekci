@@ -6,11 +6,13 @@ namespace Bekci.Oyun
 {
     /// <summary>
     /// Güvenlik drone'unun görünüşü: havada süzülme, hıza göre yatma, dönen pervaneler ve duruma göre ışık rengi.
-    /// Karar vermez, yalnızca GuardAI'ı okur. Kapalıyken yere iner ve söner.
+    /// Karar vermez, yalnızca GuardAI'ı (Görev 2) ya da FlockDrone'u (Görev 4) okur. Kapalıyken yere iner ve söner.
     /// </summary>
     public class DroneGorunumu : MonoBehaviour
     {
         public GuardAI guard;
+        [Tooltip("Sürü drone'uysa (Görev 4) guard yerine bu dolu")]
+        public FlockDrone flock;
         public Vehicle vehicle;
         public Transform body;
         public Transform[] rotors;
@@ -31,6 +33,7 @@ namespace Bekci.Oyun
         [ColorUsage(false, true)] public Color suspicious = new Color(1f, 0.65f, 0.05f) * 3f;
         [ColorUsage(false, true)] public Color chase = new Color(1f, 0.06f, 0.04f) * 4f;
         [ColorUsage(false, true)] public Color search = new Color(1f, 0.25f, 0.75f) * 3f;
+        [ColorUsage(false, true)] public Color charging = new Color(0.2f, 1f, 0.4f) * 3f;
 
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         MaterialPropertyBlock block;
@@ -50,9 +53,10 @@ namespace Bekci.Oyun
         void LateUpdate()
         {
             float dt = Time.deltaTime;
-            if (guard == null || body == null) return;
+            if ((guard == null && flock == null) || body == null) return;
 
-            power = Mathf.MoveTowards(power, guard.Active ? 1f : 0f, dt / 1.2f);
+            bool flying = guard != null ? guard.Active : !flock.Docked;
+            power = Mathf.MoveTowards(power, flying ? 1f : 0f, dt / 1.2f);
             float eased = Mathf.SmoothStep(0f, 1f, power);
 
             Vector3 local = vehicle != null ? transform.InverseTransformDirection(vehicle.Velocity) : Vector3.zero;
@@ -66,8 +70,8 @@ namespace Bekci.Oyun
                 rotors[i].Rotate(0f, (i % 2 == 0 ? 1f : -1f) * rotorSpeed * eased * dt, 0f, Space.Self);
 
             shown = Color.Lerp(shown, StateColor(), 1f - Mathf.Exp(-10f * dt));
-            float pulse = guard.FSM != null && guard.FSM.Current == guard.Chase ? 0.65f + 0.35f * Mathf.Sin(Time.time * 18f) : 1f;
-            Color c = shown * (eased * pulse);
+            float pulse = guard != null && guard.FSM != null && guard.FSM.Current == guard.Chase ? 0.65f + 0.35f * Mathf.Sin(Time.time * 18f) : 1f;
+            Color c = shown * ((flock != null ? 1f : eased) * pulse); // istasyondaki drone yeşil yanmaya devam eder
             block.SetColor(EmissionId, c);
             foreach (var r in glow) r.SetPropertyBlock(block);
 
@@ -79,6 +83,7 @@ namespace Bekci.Oyun
 
         Color StateColor()
         {
+            if (guard == null) return flock.Docked ? charging : flock.Threatened ? suspicious : patrol;
             var state = guard.FSM != null ? guard.FSM.Current : null;
             if (state == guard.Chase) return chase;
             if (state == guard.Search) return search;

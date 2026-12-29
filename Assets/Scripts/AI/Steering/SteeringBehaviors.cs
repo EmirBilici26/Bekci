@@ -71,5 +71,41 @@ namespace Bekci.AI
             Vector3 world = v.transform.TransformPoint(local);
             return Seek(v, world);
         }
+
+        static readonly float[] FeelerAngles = { 0f, -35f, 35f };
+
+        /// <summary>
+        /// Engelden kaçınma: öne ve iki yana uzanan üç duyarga (raycast). Engel yaklaştıkça yüzeyin dikine kuvvet büyür.
+        /// </summary>
+        public static Vector3 ObstacleAvoidance(Vehicle v, float feelerLength)
+        {
+            Vector3 origin = v.Position + Vector3.up * 0.5f;
+            Vector3 total = Vector3.zero;
+            foreach (float angle in FeelerAngles)
+            {
+                float length = angle == 0f ? feelerLength : feelerLength * 0.7f;
+                Vector3 dir = Quaternion.Euler(0f, angle, 0f) * v.Heading;
+                if (!Physics.Raycast(origin, dir, out RaycastHit hit, length, v.obstacleMask, QueryTriggerInteraction.Ignore)) continue;
+                Vector3 normal = Flat(hit.normal).normalized;
+                // Duvara dik gidiyorsa bir yana kır: tam karşıdan gelen itme aracı olduğu yerde durdurur
+                Vector3 side = Vector3.Cross(Vector3.up, normal);
+                if (Vector3.Dot(side, v.Heading) < 0f) side = -side;
+                total += (normal + side * 0.6f) * (1f - hit.distance / length);
+            }
+            return total * v.maxSpeed / v.reactionTime;
+        }
+
+        /// <summary>Dikdörtgen bölgenin (x, z) dışına çıkmayı önler: kenara margin'den yakınsa içeri iter.</summary>
+        public static Vector3 Containment(Vehicle v, Rect area, float margin)
+        {
+            Vector3 p = v.Position, push = Vector3.zero;
+            float m = Mathf.Max(0.01f, margin);
+            push.x = Mathf.Clamp01((area.xMin + m - p.x) / m) - Mathf.Clamp01((p.x - (area.xMax - m)) / m);
+            push.z = Mathf.Clamp01((area.yMin + m - p.z) / m) - Mathf.Clamp01((p.z - (area.yMax - m)) / m);
+            return push * v.maxSpeed / v.reactionTime;
+        }
+
+        /// <summary>İstenen hıza yönelt (sürü davranışlarının ortak yardımcısı).</summary>
+        public static Vector3 Towards(Vehicle v, Vector3 desiredVelocity) => SteerTowards(v, Flat(desiredVelocity));
     }
 }

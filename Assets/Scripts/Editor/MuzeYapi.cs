@@ -26,10 +26,24 @@ namespace Bekci.EditorTools
         static void ResetModels()
         {
             models.Clear();
+            savedMeshes = null;
             AssetDatabase.DeleteAsset(ModelPath);
             container = new Mesh { name = "MuzeModelleri" };
             AssetDatabase.CreateAsset(container, ModelPath);
         }
+
+        /// <summary>Sahneyi baştan kurmadan ekleme yapmak için var olan model dosyasını kullan.</summary>
+        static void UseSavedModels()
+        {
+            models.Clear();
+            container = AssetDatabase.LoadAssetAtPath<Mesh>(ModelPath);
+            if (container == null) ResetModels();
+            savedMeshes = AssetDatabase.LoadAllAssetsAtPath(ModelPath).OfType<Mesh>()
+                .GroupBy(m => m.name).ToDictionary(g => g.Key, g => g.First());
+        }
+
+        static Dictionary<string, Mesh> savedMeshes;
+        static Mesh LoadSavedMesh(string key) => savedMeshes != null && savedMeshes.TryGetValue(key, out Mesh m) ? m : null;
 
         /// <summary>Modeli objeye takar. Aynı anahtar ikinci kez istenirse aynı mesh paylaşılır.</summary>
         public static void Attach(GameObject go, string key, Action<MeshYapici> build)
@@ -39,7 +53,10 @@ namespace Bekci.EditorTools
                 var b = new MeshYapici { uvOrigin = go.transform.position };
                 build(b);
                 m = new CachedModel { mesh = b.Build(key), materials = b.Materials.Select(MuzeMalzemeleri.Get).ToArray() };
-                AssetDatabase.AddObjectToAsset(m.mesh, container);
+                // Var olan sahneye ekleme yapılırken (Görev 3-4) aynı adlı mesh dosyada varsa onu kullan
+                Mesh saved = LoadSavedMesh(key);
+                if (saved != null) { UnityEngine.Object.DestroyImmediate(m.mesh); m.mesh = saved; }
+                else AssetDatabase.AddObjectToAsset(m.mesh, container);
                 models[key] = m;
             }
             go.AddComponent<MeshFilter>().sharedMesh = m.mesh;
