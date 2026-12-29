@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Bekci.AI;
+using Bekci.AI.BT;
 using Bekci.AI.Goap;
 using UnityEditor;
 using UnityEngine;
@@ -56,6 +57,8 @@ namespace Bekci.EditorTools
             AStarTests();
             HeightTests();
             GoapTests();
+            BehaviorTreeTests();
+            FlockAndHideTests();
             string summary = $"Testler: {passed} geçti, {failed} kaldı";
             Debug.Log($"[Test] {summary}\n{log}");
             if (failed > 0) Debug.LogError($"[Test] {failed} test KALDI — ayrıntı yukarıda.");
@@ -223,6 +226,53 @@ namespace Bekci.EditorTools
             r = GoapPlanner.Plan(new WorldState().Set(ThiefActionLibrary.KartVar, true), goal, actions);
             Check(r.found && Mathf.Approximately(r.cost, 4f) && r.plan[0].name == "Kasa kapısını aç",
                 "GOAP hırsız: kart elinde → kasa planı (4)", $"[{r}]");
+        }
+
+        // ---------------- Davranış ağacı ----------------
+        static void BehaviorTreeTests()
+        {
+            bool first = false;
+            float now = 0f;
+            int warned = 0;
+            var trace = new List<string>();
+            Node tree = new Selector("Kök",
+                new Sequence("Önce", new Condition("Koşul", () => first), new ActionNode("A", () => NodeStatus.Success)),
+                new ActionNode("B", () => NodeStatus.Running));
+            Check(tree.Tick(trace) == NodeStatus.Running && string.Join(">", trace) == "Kök>B", "BT Selector sıradaki dala geçiyor", $"[{string.Join(" > ", trace)}]");
+            first = true;
+            trace.Clear();
+            Check(tree.Tick(trace) == NodeStatus.Success && trace.Contains("A") && !trace.Contains("B"), "BT üst dal öncelikli", $"[{string.Join(" > ", trace)}]");
+            Check(new Inverter(new Condition("K", () => true)).Tick(null) == NodeStatus.Failure, "BT Inverter sonucu çeviriyor");
+
+            Node cd = new Cooldown(5f, () => now, new ActionNode("Uyar", () => { warned++; return NodeStatus.Success; }));
+            cd.Tick(null); now = 3f; cd.Tick(null); now = 5.1f; cd.Tick(null);
+            Check(warned == 2, "BT Cooldown süre dolmadan yeniden çalıştırmıyor", $"({warned} kez)");
+        }
+
+        // ---------------- Sürü komşu ızgarası ve saklanma ----------------
+        static void FlockAndHideTests()
+        {
+            var rnd = new System.Random(7);
+            var points = new List<Vector3>();
+            var grid = new FlockGrid<int>(5f);
+            for (int i = 0; i < 200; i++)
+            {
+                var p = new Vector3((float)rnd.NextDouble() * 60f - 30f, 0f, (float)rnd.NextDouble() * 60f - 30f);
+                points.Add(p);
+                grid.Add(p, i);
+            }
+            bool same = true;
+            var found = new List<int>();
+            for (int i = 0; i < points.Count; i++)
+            {
+                grid.Query(points[i], 5f, found);
+                int brute = points.FindAll(q => (q - points[i]).sqrMagnitude <= 25f).Count;
+                if (brute != found.Count) same = false;
+            }
+            Check(same, "Sürü ızgarası kaba kuvvetle aynı komşuları buluyor", "(200 ajan)");
+
+            Vector3 behind = HidingSpot.PointBehind(Vector3.zero, new Vector2(1f, 2f), 0.5f, new Vector3(-10f, 0f, 0f));
+            Check((behind - new Vector3(1.5f, 0f, 0f)).magnitude < 0.001f, "Hide noktası engelin öbür yanında", $"{behind}");
         }
 
         [MenuItem("Bekci/Testler/GOAP plan tablosunu yazdır")]

@@ -31,8 +31,9 @@ namespace Bekci.NPC
 
         [Header("Hızlar")]
         [Min(0f)] public float patrolSpeed = 2.2f;
-        [Min(0f)] public float suspiciousSpeed = 2.8f;
-        [Min(0f)] public float chaseSpeed = 5.0f;
+        [Min(0f)] public float suspiciousSpeed = 3.6f;
+        [Tooltip("Oyuncunun koşma hızından (6,5) yüksek: açıkta koşarak kurtulunmaz, görüş hattını kesmek gerekir")]
+        [Min(0f)] public float chaseSpeed = 7.0f;
         [Min(0f)] public float searchSpeed = 3.0f;
 
         [Header("Karar eşikleri")]

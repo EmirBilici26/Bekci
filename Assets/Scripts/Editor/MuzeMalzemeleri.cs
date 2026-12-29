@@ -21,6 +21,9 @@ namespace Bekci.EditorTools
         public static Material Get(string name)
         {
             if (mats.TryGetValue(name, out Material m) && m != null) return m;
+            // Sahne baştan kurulmadan ekleme yapılıyorsa CreateAll çalışmamıştır: kayıtlı malzemeyi yükle
+            m = AssetDatabase.LoadAssetAtPath<Material>($"{MatFolder}/{name}.mat");
+            if (m != null) { mats[name] = m; return m; }
             throw new Exception($"Malzeme tanımlı değil: {name}");
         }
 

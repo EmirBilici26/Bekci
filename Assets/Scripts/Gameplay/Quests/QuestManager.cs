@@ -54,7 +54,7 @@ namespace Bekci.Oyun
             if (quests == null || index >= quests.Length)
             {
                 Current = null;
-                ShowMessage("Şimdilik bu kadar: Görev 3–5 sonraki haftalarda eklenecek.", 6f);
+                ShowMessage("Şimdilik bu kadar: Görev 5 sonraki haftada eklenecek.", 6f);
                 return;
             }
             Current = quests[index];
@@ -77,10 +77,11 @@ namespace Bekci.Oyun
             ShowMessage($"{done.questTitle} tamamlandı! Kapı açıldı.", 3f);
         }
 
-        public void FailCurrent(string reason)
+        /// <param name="captured">Yakalanma sayacına eklensin mi? (süre dolunca hayır)</param>
+        public void FailCurrent(string reason, bool captured = true)
         {
             if (Current == null || restarting) return;
-            CaptureCount++;
+            if (captured) CaptureCount++;
             Current.OnFailed();
             Debug.Log($"[Görev] Başarısız: {Current.questTitle} — {reason}");
             ShowMessage($"{reason}\nKayıt noktasından tekrar...", restartDelay + 0.5f);
