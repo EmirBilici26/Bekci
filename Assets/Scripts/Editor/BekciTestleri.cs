@@ -36,17 +36,19 @@ namespace Bekci.EditorTools
             public float GetCost(int x, int y) => cost[x, y];
 
             public float[,] ground; // boşsa düz harita
-            public bool CanStep(int x, int y, int dx, int dy) =>
-                ground == null || Mathf.Abs(ground[x + dx, y + dy] - ground[x, y]) <= 0.5f;
+            public bool CanStep(int x, int y, int k) =>
+                ground == null || Mathf.Abs(ground[x + AStar.Dx[k], y + AStar.Dy[k]] - ground[x, y]) <= 0.5f;
         }
+
+        static Vector2Int C(int x, int y) => new Vector2Int(x, y); // hücre
 
         static int passed, failed;
         static StringBuilder log;
 
         static void Check(bool condition, string name, string detail = "")
         {
-            if (condition) { passed++; log.AppendLine($"✔ {name} {detail}"); }
-            else { failed++; log.AppendLine($"✘ {name} {detail}"); }
+            if (condition) passed++; else failed++;
+            log.AppendLine($"{(condition ? '✔' : '✘')} {name} {detail}");
         }
 
         [MenuItem("Bekci/Testler/Tüm testleri çalıştır")]
@@ -73,47 +75,46 @@ namespace Bekci.EditorTools
 
             // 1) Açık 5x5 ızgara: köşeden köşeye 4 çapraz adım
             var open = new ArrayGrid(5, 5);
-            bool ok = AStar.FindPath(open, new Vector2Int(0, 0), new Vector2Int(4, 4), path, out var s1);
+            bool ok = AStar.FindPath(open, C(0, 0), C(4, 4), path, out var s1);
             Check(ok && Mathf.Abs(s1.cost - 4 * sqrt2) < 0.001f && path.Count == 5,
                 "A* açık ızgara en kısa yol", $"(maliyet {s1.cost:0.000}, beklenen {4 * sqrt2:0.000})");
 
             // 2) Duvar: x=2 sütunu y=0..3 kapalı, tek geçit y=4
             var wall = new ArrayGrid(5, 5);
             for (int y = 0; y <= 3; y++) wall.walk[2, y] = false;
-            ok = AStar.FindPath(wall, new Vector2Int(0, 0), new Vector2Int(4, 0), path, out var s2);
-            Check(ok && path.Contains(new Vector2Int(2, 4)), "A* duvarın etrafından dolaşıyor", $"(maliyet {s2.cost:0.000})");
-            Check(ok && Mathf.Abs(s2.cost - Dijkstra(wall, new Vector2Int(0, 0), new Vector2Int(4, 0))) < 0.001f,
+            ok = AStar.FindPath(wall, C(0, 0), C(4, 0), path, out var s2);
+            Check(ok && path.Contains(C(2, 4)), "A* duvarın etrafından dolaşıyor", $"(maliyet {s2.cost:0.000})");
+            Check(ok && Mathf.Abs(s2.cost - Dijkstra(wall, C(0, 0), C(4, 0))) < 0.001f,
                 "A* maliyeti = Dijkstra maliyeti (duvarlı)");
 
             // 3) Kısa ama pahalı yol yerine uzun ama ucuz yol: orta sıra ıslak (maliyet 5)
             var wet = new ArrayGrid(7, 3);
             for (int x = 1; x <= 5; x++) wet.cost[x, 1] = 5f;
-            ok = AStar.FindPath(wet, new Vector2Int(0, 1), new Vector2Int(6, 1), path, out var s3);
-            bool avoidsWet = true;
-            foreach (var p in path) if (p.y == 1 && p.x >= 1 && p.x <= 5) avoidsWet = false;
-            Check(ok && avoidsWet, "A* ıslak zeminden kaçınıyor (uzun ama ucuz)", $"(maliyet {s3.cost:0.000}, düz yol 26.0)");
+            ok = AStar.FindPath(wet, C(0, 1), C(6, 1), path, out var s3);
+            Check(ok && !path.Exists(p => p.y == 1 && p.x >= 1 && p.x <= 5), "A* ıslak zeminden kaçınıyor (uzun ama ucuz)", $"(maliyet {s3.cost:0.000}, düz yol 26.0)");
 
             // 4) Islak zemin dışında yol yoksa ıslak zeminden geçer
             var forced = new ArrayGrid(7, 3);
             for (int x = 1; x <= 5; x++) { forced.cost[x, 1] = 5f; forced.walk[x, 0] = false; forced.walk[x, 2] = false; }
-            ok = AStar.FindPath(forced, new Vector2Int(0, 1), new Vector2Int(6, 1), path, out var s4);
+            ok = AStar.FindPath(forced, C(0, 1), C(6, 1), path, out var s4);
             Check(ok && Mathf.Abs(s4.cost - 26f) < 0.001f, "A* tek yol ıslaksa oradan geçiyor", $"(maliyet {s4.cost:0.000}, beklenen 26)");
 
             // 5) Ulaşılamaz hedef
             var closed = new ArrayGrid(5, 5);
             for (int y = 0; y < 5; y++) closed.walk[2, y] = false;
-            Check(!AStar.FindPath(closed, new Vector2Int(0, 0), new Vector2Int(4, 4), path, out _), "A* ulaşılamaz hedefte false");
+            Check(!AStar.FindPath(closed, C(0, 0), C(4, 4), path, out _), "A* ulaşılamaz hedefte false");
 
             // 6) Köşe kesme yok
             var corner = new ArrayGrid(2, 2);
             corner.walk[1, 0] = false;
-            ok = AStar.FindPath(corner, new Vector2Int(0, 0), new Vector2Int(1, 1), path, out var s6);
+            ok = AStar.FindPath(corner, C(0, 0), C(1, 1), path, out var s6);
             Check(ok && path.Count == 3, "A* köşe kesmiyor", $"(adım {path.Count - 1})");
 
             // 7) Rastgele ızgaralar: A* = Dijkstra (sezgisel kabul edilebilir mi?)
             var rng = new System.Random(42);
-            int agree = 0, total = 0;
-            for (int t = 0; t < 30; t++)
+            const int total = 30;
+            int agree = 0;
+            for (int t = 0; t < total; t++)
             {
                 var g = new ArrayGrid(20, 20);
                 for (int x = 0; x < 20; x++)
@@ -123,9 +124,8 @@ namespace Bekci.EditorTools
                     else if (rng.NextDouble() < 0.2) g.cost[x, y] = 1 + rng.Next(1, 6);
                 }
                 g.walk[0, 0] = g.walk[19, 19] = true;
-                float d = Dijkstra(g, new Vector2Int(0, 0), new Vector2Int(19, 19));
-                bool found = AStar.FindPath(g, new Vector2Int(0, 0), new Vector2Int(19, 19), path, out var st);
-                total++;
+                float d = Dijkstra(g, C(0, 0), C(19, 19));
+                bool found = AStar.FindPath(g, C(0, 0), C(19, 19), path, out var st);
                 if ((!found && float.IsPositiveInfinity(d)) ||
                     (found && Mathf.Abs(st.cost - d) < 0.01f && Mathf.Abs(AStar.PathCost(g, path) - st.cost) < 0.01f))
                     agree++;
@@ -141,8 +141,6 @@ namespace Bekci.EditorTools
             var done = new bool[n];
             for (int i = 0; i < n; i++) dist[i] = float.PositiveInfinity;
             dist[s.y * w + s.x] = 0f;
-            int[] dx = { 1, -1, 0, 0, 1, 1, -1, -1 };
-            int[] dy = { 0, 0, 1, -1, 1, -1, 1, -1 };
             for (int iter = 0; iter < n; iter++)
             {
                 int u = -1;
@@ -153,10 +151,10 @@ namespace Bekci.EditorTools
                 int ux = u % w, uy = u / w;
                 for (int k = 0; k < 8; k++)
                 {
-                    int vx = ux + dx[k], vy = uy + dy[k];
+                    int vx = ux + AStar.Dx[k], vy = uy + AStar.Dy[k];
                     if (vx < 0 || vy < 0 || vx >= w || vy >= h || !g.IsWalkable(vx, vy)) continue;
                     bool diag = k >= 4;
-                    if (diag && (!g.IsWalkable(ux + dx[k], uy) || !g.IsWalkable(ux, uy + dy[k]))) continue;
+                    if (diag && (!g.IsWalkable(vx, uy) || !g.IsWalkable(ux, vy))) continue;
                     float c = (diag ? 1.41421356f : 1f) * 0.5f * (g.GetCost(ux, uy) + g.GetCost(vx, vy));
                     int v = vy * w + vx;
                     if (dist[u] + c < dist[v]) dist[v] = dist[u] + c;
@@ -165,7 +163,6 @@ namespace Bekci.EditorTools
             return dist[t.y * w + t.x];
         }
 
-        // ---------------- GOAP ----------------
         /// <summary>Yükseklik: 1 birimlik platforma yalnızca rampadan çıkılabilmeli.</summary>
         static void HeightTests()
         {
@@ -173,14 +170,15 @@ namespace Bekci.EditorTools
             for (int x = 4; x < 7; x++) for (int y = 0; y < 5; y++) g.ground[x, y] = 1f;
             g.ground[2, 4] = 0.35f; g.ground[3, 4] = 0.7f; // tek rampa: y=4 sırası
             var path = new List<Vector2Int>();
-            bool ok = AStar.FindPath(g, new Vector2Int(0, 0), new Vector2Int(6, 0), path, out _);
-            Check(ok && path.Contains(new Vector2Int(2, 4)) && path.Contains(new Vector2Int(3, 4)),
+            bool ok = AStar.FindPath(g, C(0, 0), C(6, 0), path, out _);
+            Check(ok && path.Contains(C(2, 4)) && path.Contains(C(3, 4)),
                 "A* platforma rampadan çıkıyor", $"({path.Count} hücre)");
             g.ground[3, 4] = 0f;
-            ok = AStar.FindPath(g, new Vector2Int(0, 0), new Vector2Int(6, 0), path, out _);
+            ok = AStar.FindPath(g, C(0, 0), C(6, 0), path, out _);
             Check(!ok, "A* rampasız platforma tırmanmıyor");
         }
 
+        // ---------------- GOAP ----------------
         static void GoapTests()
         {
             // G-03: 3 eylemlik basit plan; pahalı kısa yol (pencere) yerine ucuz uzun yol
@@ -266,8 +264,7 @@ namespace Bekci.EditorTools
             for (int i = 0; i < points.Count; i++)
             {
                 grid.Query(points[i], 5f, found);
-                int brute = points.FindAll(q => (q - points[i]).sqrMagnitude <= 25f).Count;
-                if (brute != found.Count) same = false;
+                same &= points.FindAll(q => (q - points[i]).sqrMagnitude <= 25f).Count == found.Count;
             }
             Check(same, "Sürü ızgarası kaba kuvvetle aynı komşuları buluyor", "(200 ajan)");
 

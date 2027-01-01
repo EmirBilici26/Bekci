@@ -1,48 +1,42 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Bekci.AI
 {
     /// <summary>
-    /// Genel sonlu durum makinesi. Geçişleri gerekçesiyle kaydeder (F1 ve rapor için).
+    /// State deseni: her durum Enter, Execute ve Exit metotlarına sahiptir.
+    /// T, durumun sahibi olan NPC'dir (ör. GuardAI). Kaynak: Buckland (2005) 2. bölüm.
     /// </summary>
+    public abstract class State<T>
+    {
+        /// <summary>F1 görünümünde gösterilecek ad.</summary>
+        public abstract string Name { get; }
+
+        public virtual void Enter(T owner) { }
+        public abstract void Execute(T owner);
+        public virtual void Exit(T owner) { }
+    }
+
+    /// <summary>Genel sonlu durum makinesi. Geçişleri gerekçesiyle Console'a yazar ve sonuncusunu F1 için saklar.</summary>
     public class StateMachine<T>
     {
         readonly T owner;
-        readonly List<string> history = new List<string>();
+        readonly string ownerName;
 
         public State<T> Current { get; private set; }
-        public State<T> Previous { get; private set; }
-        public float TimeInState => Time.time - enteredAt;
-        public IReadOnlyList<string> History => history;
-        /// <summary>Geçişleri Console'a yaz.</summary>
-        public bool logTransitions = true;
-        public string ownerName = "";
+        /// <summary>Son geçiş: "Devriye → Şüphelen (ses)". Henüz geçiş yoksa boş.</summary>
+        public string LastTransition { get; private set; } = "";
 
-        float enteredAt;
-        const int MaxHistory = 4;
+        public StateMachine(T owner, string ownerName) { this.owner = owner; this.ownerName = ownerName; }
 
-        public StateMachine(T owner) { this.owner = owner; }
-
-        public void ChangeState(State<T> next, string reason = "")
+        public void ChangeState(State<T> next, string reason)
         {
-            if (next == null) return;
+            LastTransition = $"{(Current != null ? Current.Name : "—")} → {next.Name} ({reason})";
+            Debug.Log($"[FSM] {ownerName}: {LastTransition}");
             Current?.Exit(owner);
-            Previous = Current;
             Current = next;
-            enteredAt = Time.time;
-
-            string from = Previous != null ? Previous.Name : "—";
-            string entry = string.IsNullOrEmpty(reason) ? $"{from} → {next.Name}" : $"{from} → {next.Name} ({reason})";
-            history.Add(entry);
-            if (history.Count > MaxHistory) history.RemoveAt(0);
-            if (logTransitions) Debug.Log($"[FSM] {ownerName}: {entry}");
-
             Current.Enter(owner);
         }
 
         public void Update() => Current?.Execute(owner);
-
-        public bool IsIn(State<T> state) => Current == state;
     }
 }

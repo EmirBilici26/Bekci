@@ -6,6 +6,7 @@ using Bekci.Oyun;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using static Bekci.EditorTools.Kisa;
 
 namespace Bekci.EditorTools
 {
@@ -18,29 +19,21 @@ namespace Bekci.EditorTools
     {
         const string Quests34Root = "Görev 3-4 (hırsız, sürü)";
         // Görev 2 kayıt noktası koridorda: galerinin içindeyken devriye gezen drone bekleyen oyuncuyu yakalıyordu
-        static readonly Vector3 Q2Checkpoint = new Vector3(25.5f, 0.05f, 36f);
+        static readonly Vector3 Q2Checkpoint = V(25.5f, 0.05f, 36f);
         static readonly Rect ThiefArea = R(57, 31, 83, 59);
         static readonly Rect FlockArea = R(57.2f, 0.9f, 83, 29);
 
         [MenuItem("Bekci/Görev 3-4'ü sahneye ekle", priority = 1)]
         public static void AddQuests34Menu()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode)
-            {
-                Debug.LogWarning("[Sahne kurucu] Önce Play modundan çıkın.");
-                return;
-            }
+            if (IsPlaying()) return;
             var scene = EditorSceneManager.GetActiveScene();
             if (scene.path != ScenePath)
             {
                 if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
                 scene = EditorSceneManager.OpenScene(ScenePath);
             }
-            layerEngel = EnsureLayer("Engel");
-            layerOyuncu = EnsureLayer("Oyuncu");
-            layerNpc = EnsureLayer("NPC");
-            layerZemin = EnsureLayer("Zemin");
-            layerYer = EnsureLayer("Yer");
+            EnsureLayers();
             UseSavedModels();
             AddQuests34();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -56,10 +49,7 @@ namespace Bekci.EditorTools
             QuestManager qm = QuestManager.Instance;
             if (!Application.isPlaying || qm == null || qm.Current == null) return;
             qm.CompleteCurrent();
-            if (qm.Current == null || qm.Current.checkpoint == null) return;
-            Transform cp = qm.Current.checkpoint;
-            qm.player.Teleport(cp.position, cp.rotation);
-            qm.companion.Teleport(cp.position - cp.forward * 1.5f + cp.right, cp.rotation);
+            qm.MoveToCheckpoint();
         }
 
         static void AddQuests34()
@@ -99,9 +89,9 @@ namespace Bekci.EditorTools
                 if (label == "kaya") label = b.center.x < 66 ? "batıdaki büyük kaya" : b.center.x < 74 ? "kapının yanındaki kaya" : "doğudaki kaya";
                 var s = new GameObject("Saklanma: " + label).AddComponent<HidingSpot>();
                 s.transform.SetParent(spots, false);
-                s.transform.position = new Vector3(b.center.x, b.min.y, b.center.z);
+                s.transform.position = V(b.center.x, b.min.y, b.center.z);
                 s.spotName = label;
-                s.halfSize = new Vector2(b.extents.x, b.extents.z);
+                s.halfSize = V2(b.extents.x, b.extents.z);
             }
 
             // Yardımcının işareti
@@ -109,7 +99,7 @@ namespace Bekci.EditorTools
             {
                 b.Torus("IsikTurkuaz", V(0, 0.03f, 0), 0.6f, 0.035f, null, 32, 360, 6);
                 b.Torus("IsikTurkuaz", V(0, 0.03f, 0), 0.3f, 0.025f, null, 24, 360, 6);
-                b.Lathe("IsikTurkuaz", V(0, 1.9f, 0), new[] { new Vector2(0, 0), new Vector2(0.16f, 0.3f), new Vector2(0, 0.3f) }, 4);
+                b.Lathe("IsikTurkuaz", V(0, 1.9f, 0), Profil(0, 0, 0.16f, 0.3f, 0, 0.3f), 4);
             }, false);
             companion.hideMarker = marker.transform;
             companion.cutOffDistance = 6f;
@@ -126,10 +116,7 @@ namespace Bekci.EditorTools
             vision.enabled = false; // Görev 3 başlayınca açılır
 
             GameObject thiefGo = MakeAgent("Çırak hırsız", root, OnGround(79, 51), 200f);
-            var tv = thiefGo.AddComponent<Vehicle>();
-            tv.maxSpeed = 2.2f;
-            tv.maxForce = 30f;
-            tv.obstacleMask = 1 << layerEngel;
+            AddVehicle(thiefGo, 2.2f, 30f);
             var thief = thiefGo.AddComponent<ApprenticeThief>();
             thief.player = player;
             thief.companion = companionVehicle;
@@ -166,11 +153,7 @@ namespace Bekci.EditorTools
                 float a = i * 2.4f, dist = 0.6f + 0.75f * Mathf.Sqrt(i);
                 GameObject go = MakeAgent($"Sürü drone {i + 1}", flock.transform, OnGround(62.5f + Mathf.Cos(a) * dist, 11 + Mathf.Sin(a) * dist), i * 36f);
                 go.transform.localScale = Vector3.one * 0.75f;
-                var v = go.AddComponent<Vehicle>();
-                v.maxSpeed = 1.2f;
-                v.maxForce = 22f;
-                v.reactionTime = 0.3f;
-                v.obstacleMask = 1 << layerEngel;
+                AddVehicle(go, 1.2f, 22f).reactionTime = 0.3f;
                 drones[i] = go.AddComponent<FlockDrone>();
                 KarakterModelleri.Drone(go.transform, false);
                 SetLayerRecursive(go, layerNpc);

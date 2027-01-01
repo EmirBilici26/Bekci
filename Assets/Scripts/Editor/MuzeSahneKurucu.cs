@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using static Bekci.EditorTools.Kisa;
 
 namespace Bekci.EditorTools
 {
@@ -44,11 +45,7 @@ namespace Bekci.EditorTools
         public static void Build()
         {
             // Play modunda sahne yazılamaz; model dosyası yarıda silinip zemin kaybolmasın
-            if (EditorApplication.isPlayingOrWillChangePlaymode)
-            {
-                Debug.LogWarning("[Sahne kurucu] Önce Play modundan çıkın.");
-                return;
-            }
+            if (IsPlaying()) return;
 
             var input = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputPath);
             if (input == null)
@@ -57,11 +54,7 @@ namespace Bekci.EditorTools
                 return;
             }
 
-            layerEngel = EnsureLayer("Engel");
-            layerOyuncu = EnsureLayer("Oyuncu");
-            layerNpc = EnsureLayer("NPC");
-            layerZemin = EnsureLayer("Zemin");
-            layerYer = EnsureLayer("Yer");
+            EnsureLayers();
             MuzeMalzemeleri.CreateAll();
             ResetModels();
 
@@ -92,7 +85,7 @@ namespace Bekci.EditorTools
 
             // ---------- Oyuncu, kamera, yardımcı ----------
             var characters = Group("Karakterler");
-            PlayerController player = MakePlayer(characters, new Vector3(3f, 0.05f, 37f), 90f, input);
+            PlayerController player = MakePlayer(characters, V(3f, 0.05f, 37f), 90f, input);
 
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
@@ -110,31 +103,26 @@ namespace Bekci.EditorTools
             follow.SnapToTarget();
             player.cameraTransform = camGo.transform;
 
-            GameObject companionGo = MakeAgent("Yardımcı Bekçi", characters, new Vector3(3f, 0f, 39.5f), 90f);
+            GameObject companionGo = MakeAgent("Yardımcı Bekçi", characters, V(3f, 0f, 39.5f), 90f);
             KarakterModelleri.Bekci(companionGo.transform, KarakterModelleri.Yardimci);
             SetLayerRecursive(companionGo, layerNpc);
-            var companionVehicle = companionGo.AddComponent<Vehicle>();
-            companionVehicle.maxSpeed = 4.2f;
-            companionVehicle.maxForce = 25f;
-            companionVehicle.obstacleMask = 1 << layerEngel;
+            Vehicle companionVehicle = AddVehicle(companionGo, 4.2f, 25f);
             var companion = companionGo.AddComponent<CompanionController>();
             companion.player = player;
 
             // ---------- Robotlar ----------
             GuardAI robotA = MakeGuard("Robot A", characters, player, new[]
             {
-                new Vector3(31f, 0f, 57f), new Vector3(38.5f, 0f, 55.5f), new Vector3(41.5f, 0f, 47.5f), new Vector3(36f, 0f, 41.5f), new Vector3(31f, 0f, 50f)
+                V(31f, 0f, 57f), V(38.5f, 0f, 55.5f), V(41.5f, 0f, 47.5f), V(36f, 0f, 41.5f), V(31f, 0f, 50f)
             });
             GuardAI robotB = MakeGuard("Robot B", characters, player, new[]
             {
-                new Vector3(53f, 0f, 34f), new Vector3(53f, 0f, 47.5f), new Vector3(45.5f, 0f, 55f), new Vector3(49f, 0f, 40f)
+                V(53f, 0f, 34f), V(53f, 0f, 47.5f), V(45.5f, 0f, 55f), V(49f, 0f, 40f)
             });
 
             // ---------- Sistemler ----------
             Transform systems = Group("_Sistemler");
-            var gridGo = new GameObject("Yol grafı (A*)");
-            gridGo.transform.SetParent(systems, false);
-            var grid = gridGo.AddComponent<GridGraph>();
+            var grid = Group("Yol grafı (A*)", systems).gameObject.AddComponent<GridGraph>();
             grid.origin = Vector3.zero;
             grid.width = 84;
             grid.height = 60;
@@ -143,12 +131,10 @@ namespace Bekci.EditorTools
             grid.floorCostMask = 1 << layerZemin;
             grid.groundMask = 1 << layerYer;
 
-            var gameGo = new GameObject("Oyun");
-            gameGo.transform.SetParent(systems, false);
+            GameObject gameGo = Group("Oyun", systems).gameObject;
             var qm = gameGo.AddComponent<QuestManager>();
             var hud = gameGo.AddComponent<GameHUD>();
-            var debugView = gameGo.AddComponent<AIDebugView>();
-            debugView.actions = input;
+            gameGo.AddComponent<AIDebugView>().actions = input;
             hud.quests = qm;
             hud.player = player;
             qm.player = player;
@@ -157,24 +143,20 @@ namespace Bekci.EditorTools
             // ---------- Görevler ----------
             Transform questRoot = Group("Görevler", systems);
 
-            Quest q1 = new GameObject("Görev 1 - Yol").AddComponent<Quest>();
-            q1.transform.SetParent(questRoot, false);
+            var q1 = NewQuest<Quest>(questRoot, "Görev 1 - Yol", V(3f, 0.05f, 37f), 90f);
             q1.questTitle = "Görev 1/5 – Yol";
             q1.regionName = "Bodrum ve servis koridorları";
             q1.objective = "Elektrikler kesik. Yardımcı bekçiyi izleyerek ana binaya (heykel galerisi kapısına) ulaş. " +
                            "Servis kapısını (E) kapatırsan yardımcı yeni yol bulur.";
-            q1.checkpoint = Point("Kayıt noktası", q1.transform, new Vector3(3f, 0.05f, 37f), 90f);
-            q1.guideTarget = Point("Rehberlik hedefi", q1.transform, new Vector3(25f, 0f, 36.5f), 90f);
+            q1.guideTarget = Point("Rehberlik hedefi", q1.transform, V(25f, 0f, 36.5f), 90f);
             q1.exitDoor = d12;
-            MakeQuestTrigger("Çıkış tetikleyicisi", q1, new Vector3(26f, 1.5f, 36f), new Vector3(3f, 3f, 4f));
+            MakeQuestTrigger("Çıkış tetikleyicisi", q1, V(26f, 1.5f, 36f), V(3f, 3f, 4f));
 
-            Quest q2 = new GameObject("Görev 2 - Gizlilik").AddComponent<Quest>();
-            q2.transform.SetParent(questRoot, false);
+            var q2 = NewQuest<Quest>(questRoot, "Görev 2 - Gizlilik", Q2Checkpoint, 90f);
             q2.questTitle = "Görev 2/5 – Gizlilik";
             q2.regionName = "Heykel galerisi";
             q2.objective = "Güvenlik drone'ları hacklendi. Yakalanmadan kuzeydoğudaki sunucu odasına git ve terminalden (E) drone'ları sıfırla. " +
                            "Koşarsan (Shift) drone'lar duyar.";
-            q2.checkpoint = Point("Kayıt noktası", q2.transform, Q2Checkpoint, 90f);
             q2.exitDoor = d23;
             q2.participants.Add(robotA);
             q2.participants.Add(robotB);
@@ -185,7 +167,7 @@ namespace Bekci.EditorTools
             qm.quests = new[] { q1, q2 };
             AddQuests34();
 
-            EnsureFolder("Assets/Scenes");
+            System.IO.Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
@@ -213,7 +195,7 @@ namespace Bekci.EditorTools
             moon.intensity = 0.75f;
             moon.shadows = LightShadows.Soft;
             moon.shadowStrength = 0.75f;
-            moon.transform.rotation = Quaternion.Euler(52f, -38f, 0f);
+            moon.transform.rotation = Rot(52f, -38f, 0f);
             RenderSettings.sun = moon;
 
             const string path = "Assets/Art/MuzeAtmosfer.asset";
@@ -249,11 +231,9 @@ namespace Bekci.EditorTools
         // =====================================================================
         static PlayerController MakePlayer(Transform parent, Vector3 pos, float yaw, InputActionAsset input)
         {
-            var go = new GameObject("Oyuncu");
-            go.transform.SetParent(parent, false);
-            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            GameObject go = Empty("Oyuncu", parent, pos, yaw);
             var cc = go.AddComponent<CharacterController>();
-            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.center = V(0f, 0.9f, 0f);
             cc.height = 1.8f;
             cc.radius = 0.35f;
             KarakterModelleri.Bekci(go.transform, KarakterModelleri.Oyuncu);
@@ -265,14 +245,12 @@ namespace Bekci.EditorTools
 
         static GameObject MakeAgent(string name, Transform parent, Vector3 pos, float yaw)
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            GameObject go = Empty(name, parent, pos, yaw);
             var rb = go.AddComponent<Rigidbody>();
             rb.isKinematic = true;
             rb.useGravity = false;
             var col = go.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0f, 0.9f, 0f);
+            col.center = V(0f, 0.9f, 0f);
             col.height = 1.8f;
             col.radius = 0.35f;
             go.layer = layerNpc;
@@ -287,10 +265,7 @@ namespace Bekci.EditorTools
 
             Vector3 dir = route.Length > 1 ? route[1] - route[0] : Vector3.forward;
             GameObject go = MakeAgent(name, parent, route[0], Quaternion.LookRotation(dir).eulerAngles.y);
-            var v = go.AddComponent<Vehicle>();
-            v.maxSpeed = 2.2f;
-            v.maxForce = 30f;
-            v.obstacleMask = 1 << layerEngel;
+            AddVehicle(go, 2.2f, 30f);
             var vision = go.AddComponent<Vision>();
             vision.fieldOfView = 90f;
             vision.viewDistance = 10f;
@@ -313,9 +288,7 @@ namespace Bekci.EditorTools
 
         static void MakeQuestTrigger(string name, Quest quest, Vector3 center, Vector3 size)
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(quest.transform, false);
-            go.transform.position = center;
+            GameObject go = Empty(name, quest.transform, center);
             go.layer = 2; // Ignore Raycast
             var col = go.AddComponent<BoxCollider>();
             col.isTrigger = true;
@@ -324,19 +297,26 @@ namespace Bekci.EditorTools
         }
 
         // ---------- Yardımcılar ----------
-        static Transform Group(string name, Transform parent = null)
+        static Transform Group(string name, Transform parent = null) => Empty(name, parent, Vector3.zero).transform;
+
+        /// <summary>Zeminin üzerine oturan boş nokta (rota, kayıt noktası...).</summary>
+        static Transform Point(string name, Transform parent, Vector3 pos, float yaw) => Empty(name, parent, OnGround(pos.x, pos.z), yaw).transform;
+
+        static Vehicle AddVehicle(GameObject go, float maxSpeed, float maxForce)
         {
-            var go = new GameObject(name);
-            if (parent != null) go.transform.SetParent(parent, false);
-            return go.transform;
+            var v = go.AddComponent<Vehicle>();
+            v.maxSpeed = maxSpeed;
+            v.maxForce = maxForce;
+            v.obstacleMask = 1 << layerEngel;
+            return v;
         }
 
-        static Transform Point(string name, Transform parent, Vector3 pos, float yaw)
+        /// <summary>Play modunda sahne yazılamaz: uyar ve true dön.</summary>
+        static bool IsPlaying()
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.SetPositionAndRotation(OnGround(pos.x, pos.z), Quaternion.Euler(0f, yaw, 0f));
-            return go.transform;
+            bool playing = EditorApplication.isPlayingOrWillChangePlaymode;
+            if (playing) Debug.LogWarning("[Sahne kurucu] Önce Play modundan çıkın.");
+            return playing;
         }
 
         static void SetLayerRecursive(GameObject go, int layer)
@@ -345,6 +325,16 @@ namespace Bekci.EditorTools
             foreach (Transform t in go.transform) SetLayerRecursive(t.gameObject, layer);
         }
 
+        static void EnsureLayers()
+        {
+            layerEngel = EnsureLayer("Engel");
+            layerOyuncu = EnsureLayer("Oyuncu");
+            layerNpc = EnsureLayer("NPC");
+            layerZemin = EnsureLayer("Zemin");
+            layerYer = EnsureLayer("Yer");
+        }
+
+        /// <summary>Katmanın numarası; yoksa ilk boş yere ekler.</summary>
         static int EnsureLayer(string name)
         {
             int existing = LayerMask.NameToLayer(name);
@@ -362,14 +352,6 @@ namespace Bekci.EditorTools
                 return i;
             }
             throw new System.Exception($"'{name}' katmanı için boş yer yok (Project Settings > Tags and Layers).");
-        }
-
-        static void EnsureFolder(string path)
-        {
-            if (AssetDatabase.IsValidFolder(path)) return;
-            string parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
         }
     }
 }

@@ -13,6 +13,7 @@ namespace Bekci.Oyun
 
         GUIStyle panel, title, body, center, prompt;
 
+        /// <summary>GUI.skin yalnızca OnGUI içinde okunabilir; stiller ilk çizimde kurulur.</summary>
         void EnsureStyles()
         {
             if (panel != null) return;
@@ -34,15 +35,10 @@ namespace Bekci.Oyun
                 {
                     GUILayout.Label($"{q.questTitle}  <size=13>· {q.regionName}</size>", title);
                     GUILayout.Label(q.objective, body);
-                    string status = q.StatusLine ?? $"Süre: {Time.time - q.StartTime:0} sn";
-                    GUILayout.Label(status, body);
-                    GUILayout.Label($"Yakalanma: {quests.CaptureCount}", body);
+                    GUILayout.Label(q.StatusLine ?? $"Süre: {Time.time - q.StartTime:0} sn", body);
                 }
-                else
-                {
-                    GUILayout.Label("Tüm hazır görevler tamamlandı", title);
-                    GUILayout.Label($"Yakalanma: {quests.CaptureCount}", body);
-                }
+                else GUILayout.Label("Tüm hazır görevler tamamlandı", title);
+                GUILayout.Label($"Yakalanma: {quests.CaptureCount}", body);
                 GUILayout.EndArea();
 
                 if (quests.HasMessage)

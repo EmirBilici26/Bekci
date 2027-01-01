@@ -20,7 +20,7 @@ Yol haritasındaki 21–26 Aralık işleri. K1 için: `K1_Durum_17-20_Aralik.md`
 | Y-17 | Görev 4 rolü: ikinci çoban | aynı dosya, `Herd` |
 | R-05, R-06 | Çırak hırsız: Wander, Evade, Hide, engelden kaçınma | `NPC/Thief/ApprenticeThief.cs`, `AI/Steering/HidingSpot.cs` |
 | R-07 | Oyuncunun görüş konisi | `Vision` (oyuncuda), `ThiefQuest.cs` |
-| R-08 | Görev 3 akışı: 90 sn, yakalama | `Gameplay/Quests/TimedQuest.cs`, `ThiefQuest.cs` |
+| R-08 | Görev 3 akışı: 90 sn, yakalama | `Gameplay/Quests/Quest.cs` (`TimedQuest`), `ThiefQuest.cs` |
 | G-04, G-05 | Ayrılma, hizalanma, birleşme; ızgara tabanlı komşu araması | `AI/Flocking/Flocking.cs` |
 | G-06, G-07 | Flee, engelden kaçınma, istasyon, 150 sn | `NPC/Flock/FlockManager.cs`, `FlockQuest.cs` |
 

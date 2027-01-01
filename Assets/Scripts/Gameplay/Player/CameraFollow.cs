@@ -14,17 +14,22 @@ namespace Bekci.Oyun
         void LateUpdate()
         {
             if (target == null) return;
-            Vector3 desired = target.position + offset;
-            transform.position = Vector3.SmoothDamp(transform.position, desired, ref velocity, smoothTime);
-            transform.rotation = Quaternion.LookRotation(target.position + Vector3.up - transform.position);
+            MoveTo(Vector3.SmoothDamp(transform.position, target.position + offset, ref velocity, smoothTime));
         }
 
+        /// <summary>Yumuşatmadan hemen hedefe geç (sahne kurulurken).</summary>
         public void SnapToTarget()
         {
             if (target == null) return;
-            transform.position = target.position + offset;
-            transform.rotation = Quaternion.LookRotation(target.position + Vector3.up - transform.position);
             velocity = Vector3.zero;
+            MoveTo(target.position + offset);
+        }
+
+        /// <summary>Konuma geç ve hedefe bak.</summary>
+        void MoveTo(Vector3 position)
+        {
+            transform.position = position;
+            transform.rotation = Quaternion.LookRotation(target.position + Vector3.up - position);
         }
     }
 }

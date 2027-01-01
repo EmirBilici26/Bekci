@@ -3,6 +3,7 @@ using Bekci.AI;
 using Bekci.Oyun;
 using UnityEngine;
 using Random = System.Random;
+using static Bekci.EditorTools.Kisa;
 
 namespace Bekci.EditorTools
 {
@@ -10,8 +11,6 @@ namespace Bekci.EditorTools
     public static partial class MuzeSahneKurucu
     {
         const string TuglaD = "Tugla", GaleriD = "DuvarKagidi", DogaD = "DuvarYosun", AtriumD = "DuvarTurkuaz", ElmasD = "DuvarGece";
-
-        static Rect R(float x0, float z0, float x1, float z1) => Rect.MinMaxRect(x0, z0, x1, z1);
 
         static void BuildShell(Transform floors, Transform walls)
         {
@@ -48,8 +47,8 @@ namespace Bekci.EditorTools
             {
                 b.Box("Tugla", V(0, 0.8f, 0), V(16, 3.4f, 10), 0.02f);
                 b.Box("BetonKoyu", V(0, 2.54f, 0), V(16.2f, 0.12f, 10.2f), 0.03f);
-                for (int s = -1; s <= 1; s += 2) b.Box("Beton", V(0, 2.66f, s * 4.95f), V(16.2f, 0.18f, 0.3f), 0.03f);
-                for (int s = -1; s <= 1; s += 2) b.Box("Beton", V(s * 7.95f, 2.66f, 0), V(0.3f, 0.18f, 10.2f), 0.03f);
+                foreach (int s in Yanlar) b.Box("Beton", V(0, 2.66f, s * 4.95f), V(16.2f, 0.18f, 0.3f), 0.03f);
+                foreach (int s in Yanlar) b.Box("Beton", V(s * 7.95f, 2.66f, 0), V(0.3f, 0.18f, 10.2f), 0.03f);
                 for (int i = 0; i < 2; i++)
                 {
                     float x = -4.5f + i * 6f;
@@ -73,7 +72,7 @@ namespace Bekci.EditorTools
             Platform("Islak koridor tabanı", r, R(9, 30, 19, 34), -0.9f, -0.7f, "BetonIslak", "BetonKoyu", null);
             Obj("Islak koridor kenarı", r, V(14, 0, 32), 0, null, b =>
             {
-                for (int s = -1; s <= 1; s += 2) b.Box("BetonKoyu", V(0, -0.42f, s * 1.85f), V(16, 0.86f, 0.1f), 0.01f);
+                foreach (int s in Yanlar) b.Box("BetonKoyu", V(0, -0.42f, s * 1.85f), V(16, 0.86f, 0.1f), 0.01f);
                 b.Pipe("Pas", 0.11f, V(-8, 0.35f, -1.62f), V(-4.6f, 0.35f, -1.62f), V(-4.6f, -0.1f, -1.62f), V(4.6f, -0.1f, -1.62f), V(4.6f, 0.35f, -1.62f), V(8, 0.35f, -1.62f));
             });
             Obj("Su", r, V(14, -0.42f, 32), 0, null, b => b.Quad("Su", V(-6.4f, 0, -1.8f), V(6.4f, 0, -1.8f), V(6.4f, 0, 1.8f), V(-6.4f, 0, 1.8f), Vector3.up));
@@ -84,9 +83,7 @@ namespace Bekci.EditorTools
                 b.Round("Plastik", V(0.6f, 0.05f, 0.9f), V(0.3f, 0.3f, 0.3f), 0.12f, 3);
             });
 
-            var wet = new GameObject("Islak zemin (maliyet ×5)");
-            wet.transform.SetParent(r, false);
-            wet.transform.position = V(14, 0, 32);
+            GameObject wet = Empty("Islak zemin (maliyet ×5)", r, V(14, 0, 32));
             wet.layer = layerZemin;
             var wetCol = wet.AddComponent<BoxCollider>();
             wetCol.isTrigger = true;
@@ -98,10 +95,10 @@ namespace Bekci.EditorTools
             // Arşiv: ahşap yükseltilmiş kat, batıdan rampayla çıkılır
             Platform("Arşiv katı", r, R(9, 49.1f, 27.9f, 59.9f), 0f, 0.8f, "Parke", "BetonKoyu", "MetalKoyu");
             Ramp("Arşiv rampası", r, R(6, 53, 9, 57), Vector2Int.right, 0f, 0.8f, "Beton", false, "PlastikSari");
-            Rail(r, new Vector2(9, 49.2f), new Vector2(9, 53), 0, 0.8f, 0.8f, "metal");
-            Rail(r, new Vector2(9, 57), new Vector2(9, 59.8f), 0, 0.8f, 0.8f, "metal");
-            Rail(r, new Vector2(6.1f, 53), new Vector2(8.9f, 53), 0, 0.03f, 0.78f, "metal");
-            Rail(r, new Vector2(6.1f, 57), new Vector2(8.9f, 57), 0, 0.03f, 0.78f, "metal");
+            Rail(r, V2(9, 49.2f), V2(9, 53), 0, 0.8f, 0.8f, "metal");
+            Rail(r, V2(9, 57), V2(9, 59.8f), 0, 0.8f, 0.8f, "metal");
+            Rail(r, V2(6.1f, 53), V2(8.9f, 53), 0, 0.03f, 0.78f, "metal");
+            Rail(r, V2(6.1f, 57), V2(8.9f, 57), 0, 0.03f, 0.78f, "metal");
 
             Crate(r, 11, 58, 1.2f, 8); Crate(r, 16, 57.5f, 1.2f, -12); Crate(r, 17.6f, 58.2f, 0.9f, 20); Crate(r, 22, 53, 1.2f, 15);
             Crate(r, 27, 42.6f, 1.1f, 6); Crate(r, 26.9f, 44, 0.9f, -20);
@@ -111,11 +108,11 @@ namespace Bekci.EditorTools
             // Kazan: turuncu ışıklı, başlangıç odasının kuzeybatısı
             var boiler = Obj("Kazan", r, V(1.7f, 0, 43.5f), 90, "Kazan", b =>
             {
-                b.Lathe("Pas", V(0, 0.15f, 0), new[] { new Vector2(0, 0), new Vector2(0.85f, 0.02f), new Vector2(0.95f, 0.15f), new Vector2(0.95f, 1.6f), new Vector2(0.8f, 1.95f), new Vector2(0.25f, 2.15f), new Vector2(0, 2.16f) }, 20, true);
+                b.Lathe("Pas", V(0, 0.15f, 0), Profil(0, 0, 0.85f, 0.02f, 0.95f, 0.15f, 0.95f, 1.6f, 0.8f, 1.95f, 0.25f, 2.15f, 0, 2.16f), 20, true);
                 for (int i = 0; i < 3; i++) b.Torus("MetalKoyu", V(0, 0.45f + i * 0.6f, 0), 0.955f, 0.04f, null, 24);
                 b.Round("MetalKoyu", V(0, 0.8f, 0.92f), V(0.62f, 0.5f, 0.14f), 0.06f, 2);
                 for (int i = 0; i < 4; i++) b.Box("IsikSari", V(-0.18f + i * 0.12f, 0.8f, 0.99f), V(0.05f, 0.3f, 0.02f), 0.008f);
-                b.Lathe("Beyaz", V(0, 1.45f, 0.93f), new[] { new Vector2(0, 0), new Vector2(0.13f, 0), new Vector2(0.13f, 0.05f), new Vector2(0, 0.05f) }, 16, false, Rot(90, 0, 0));
+                b.Lathe("Beyaz", V(0, 1.45f, 0.93f), Profil(0, 0, 0.13f, 0, 0.13f, 0.05f, 0, 0.05f), 16, false, Rot(90, 0, 0));
                 b.Pipe("BoruYesil", 0.1f, V(0.4f, 1.8f, -0.4f), V(0.4f, 2.4f, -0.4f), V(0.4f, 2.4f, -1.4f));
             });
             Solid(boiler, V(0, 1, 0), V(1.8f, 2, 1.8f));
@@ -158,8 +155,8 @@ namespace Bekci.EditorTools
             {
                 b.Box("Ahsap", V(0, s / 2, 0), V(s * 0.93f, s * 0.93f, s * 0.93f), 0.01f);
                 float e = s * 0.46f, w = s * 0.12f;
-                for (int a = -1; a <= 1; a += 2)
-                for (int c = -1; c <= 1; c += 2)
+                foreach (int a in Yanlar)
+                foreach (int c in Yanlar)
                 {
                     b.Box("AhsapKoyu", V(a * e, s / 2, c * e), V(w, s, w), 0.015f);
                     b.Box("AhsapKoyu", V(0, s / 2 + a * e, c * e), V(s, w, w), 0.015f);
@@ -174,7 +171,7 @@ namespace Bekci.EditorTools
         {
             var go = Obj("Varil", p, OnGround(x, z), 0, "Varil" + mat, b =>
             {
-                b.Lathe(mat, Vector3.zero, new[] { new Vector2(0, 0), new Vector2(0.33f, 0), new Vector2(0.36f, 0.05f), new Vector2(0.36f, 0.95f), new Vector2(0.33f, 1), new Vector2(0.31f, 0.96f), new Vector2(0, 0.96f) }, 18);
+                b.Lathe(mat, Vector3.zero, Profil(0, 0, 0.33f, 0, 0.36f, 0.05f, 0.36f, 0.95f, 0.33f, 1, 0.31f, 0.96f, 0, 0.96f), 18);
                 b.Torus("MetalKoyu", V(0, 0.33f, 0), 0.36f, 0.02f); b.Torus("MetalKoyu", V(0, 0.66f, 0), 0.36f, 0.02f);
                 b.Cyl("MetalKoyu", V(0.15f, 0.96f, 0), V(0.15f, 0.99f, 0), 0.05f);
             });
@@ -185,8 +182,8 @@ namespace Bekci.EditorTools
         {
             var go = Obj("Arşiv rafı", p, pos, yaw, "Raf" + len, b =>
             {
-                for (int s = -1; s <= 1; s += 2)
-                for (int d = -1; d <= 1; d += 2) b.Box("MetalKoyu", V(s * (len / 2 - 0.04f), 0.95f, d * 0.36f), V(0.06f, 1.9f, 0.06f), 0.01f);
+                foreach (int s in Yanlar)
+                foreach (int d in Yanlar) b.Box("MetalKoyu", V(s * (len / 2 - 0.04f), 0.95f, d * 0.36f), V(0.06f, 1.9f, 0.06f), 0.01f);
                 var rnd = new Random(7);
                 string[] colors = { "Ahsap", "Terakota", "BoruYesil", "Kemik", "Uniforma" };
                 for (int k = 0; k < 4; k++)
@@ -248,13 +245,13 @@ namespace Bekci.EditorTools
             foreach (float z in new[] { 44f, 51f })
             {
                 float end = z == 44f ? 41.5f : 53.5f;
-                Rail(r, new Vector2(38, z), new Vector2(40, z), 0, 0.9f, 0.9f, "tas");
-                Rail(r, new Vector2(43, z), new Vector2(46, z), 0, 0.9f, 0.9f, "tas");
-                Rail(r, new Vector2(40, end), new Vector2(40, z), 0, 0f, 0.9f, "tas");
-                Rail(r, new Vector2(43, end), new Vector2(43, z), 0, 0f, 0.9f, "tas");
+                Rail(r, V2(38, z), V2(40, z), 0, 0.9f, 0.9f, "tas");
+                Rail(r, V2(43, z), V2(46, z), 0, 0.9f, 0.9f, "tas");
+                Rail(r, V2(40, end), V2(40, z), 0, 0f, 0.9f, "tas");
+                Rail(r, V2(43, end), V2(43, z), 0, 0f, 0.9f, "tas");
             }
-            Rail(r, new Vector2(38, 44), new Vector2(38, 51), 0, 0.9f, 0.9f, "tas");
-            Rail(r, new Vector2(46, 44), new Vector2(46, 51), 0, 0.9f, 0.9f, "tas");
+            Rail(r, V2(38, 44), V2(38, 51), 0, 0.9f, 0.9f, "tas");
+            Rail(r, V2(46, 44), V2(46, 51), 0, 0.9f, 0.9f, "tas");
 
             // Kırmızı halı: kapıdan merdivene ve platform üstü
             Carpet(r, R(28.4f, 35, 41.0f, 37), 0f, "Hali"); Carpet(r, R(40.5f, 35, 42.5f, 41.4f), 0.002f, "Hali");
@@ -307,7 +304,7 @@ namespace Bekci.EditorTools
             Obj("Halı", p, V(r.center.x, y, r.center.y), 0, null, b =>
             {
                 b.Box(mat, V(0, 0.012f, 0), V(r.width, 0.024f, r.height), 0.006f);
-                for (int s = -1; s <= 1; s += 2)
+                foreach (int s in Yanlar)
                 {
                     b.Box("Pirinc", V(0, 0.016f, s * (r.height / 2 - 0.12f)), V(r.width - 0.2f, 0.022f, 0.05f), 0.003f);
                     b.Box("Pirinc", V(s * (r.width / 2 - 0.12f), 0.016f, 0), V(0.05f, 0.022f, r.height - 0.2f), 0.003f);
@@ -320,7 +317,7 @@ namespace Bekci.EditorTools
             var go = Obj("Sütun", p, OnGround(x, z), 0, "Sutun" + mat, b =>
             {
                 b.Box(mat, V(0, 0.1f, 0), V(0.8f, 0.2f, 0.8f), 0.02f);
-                b.Lathe(mat, V(0, 0.2f, 0), new[] { new Vector2(0.38f, 0), new Vector2(0.40f, 0.06f), new Vector2(0.36f, 0.12f), new Vector2(0.30f, 0.16f), new Vector2(0.29f, 1.2f), new Vector2(0.26f, 2.35f), new Vector2(0.34f, 2.5f), new Vector2(0.38f, 2.55f) }, 20, true);
+                b.Lathe(mat, V(0, 0.2f, 0), Profil(0.38f, 0, 0.40f, 0.06f, 0.36f, 0.12f, 0.30f, 0.16f, 0.29f, 1.2f, 0.26f, 2.35f, 0.34f, 2.5f, 0.38f, 2.55f), 20, true);
                 for (int i = 0; i < 12; i++) { float a = i * Mathf.PI / 6; b.Cyl(mat, V(Mathf.Cos(a) * 0.275f, 0.4f, Mathf.Sin(a) * 0.275f), V(Mathf.Cos(a) * 0.25f, 2.5f, Mathf.Sin(a) * 0.25f), 0.035f, 0.03f, 6); }
                 b.Torus(trim, V(0, 0.36f, 0), 0.31f, 0.025f); b.Torus(trim, V(0, 2.55f, 0), 0.29f, 0.025f);
                 b.Box(mat, V(0, 2.84f, 0), V(0.86f, 0.16f, 0.86f), 0.03f);
@@ -340,7 +337,7 @@ namespace Bekci.EditorTools
                 const string m = "Heykel";
                 if (type == 0) // Meşaleli figür
                 {
-                    b.Lathe(m, Vector3.zero, new[] { new Vector2(0.42f, 0), new Vector2(0.38f, 0.1f), new Vector2(0.26f, 0.7f), new Vector2(0.2f, 0.95f), new Vector2(0.25f, 1.2f), new Vector2(0.24f, 1.35f), new Vector2(0.08f, 1.45f) }, 14, true);
+                    b.Lathe(m, Vector3.zero, Profil(0.42f, 0, 0.38f, 0.1f, 0.26f, 0.7f, 0.2f, 0.95f, 0.25f, 1.2f, 0.24f, 1.35f, 0.08f, 1.45f), 14, true);
                     for (int i = 0; i < 9; i++) { float a = i * 0.7f; b.Cyl(m, V(Mathf.Cos(a) * 0.39f, 0, Mathf.Sin(a) * 0.39f), V(Mathf.Cos(a) * 0.2f, 0.95f, Mathf.Sin(a) * 0.2f), 0.05f, 0.03f, 6); }
                     b.Sphere(m, V(0, 1.6f, 0.02f), V(0.26f, 0.32f, 0.28f), 5); b.Sphere(m, V(0, 1.68f, -0.05f), V(0.3f, 0.24f, 0.28f), 4);
                     b.Pipe(m, 0.06f, V(0.22f, 1.3f, 0), V(0.42f, 1.5f, 0.12f), V(0.40f, 1.9f, 0.16f));
@@ -350,7 +347,7 @@ namespace Bekci.EditorTools
                 }
                 else if (type == 1) // Büst
                 {
-                    b.Lathe(m, Vector3.zero, new[] { new Vector2(0.3f, 0), new Vector2(0.3f, 0.08f), new Vector2(0.18f, 0.16f), new Vector2(0.16f, 0.5f), new Vector2(0.26f, 0.6f) }, 16, true);
+                    b.Lathe(m, Vector3.zero, Profil(0.3f, 0, 0.3f, 0.08f, 0.18f, 0.16f, 0.16f, 0.5f, 0.26f, 0.6f), 16, true);
                     b.Round(m, V(0, 0.78f, 0), V(0.9f, 0.46f, 0.46f), 0.2f, 5); b.Cyl(m, V(0, 0.9f, 0), V(0, 1.2f, 0.03f), 0.15f, 0.12f);
                     b.Round(m, V(0, 1.38f, 0.04f), V(0.42f, 0.54f, 0.48f), 0.2f, 6); b.Sphere(m, V(0, 1.36f, 0.3f), V(0.09f, 0.16f, 0.12f), 3);
                     b.Rock(m, V(0, 1.18f, 0.2f), V(0.36f, 0.34f, 0.24f), 3, 0.2f); b.Rock(m, V(0, 1.56f, -0.03f), V(0.5f, 0.36f, 0.54f), 5, 0.16f);
@@ -358,10 +355,10 @@ namespace Bekci.EditorTools
                 }
                 else if (type == 2) // At başı
                 {
-                    b.Lathe(m, Vector3.zero, new[] { new Vector2(0.42f, 0), new Vector2(0.4f, 0.1f), new Vector2(0.3f, 0.2f) }, 14);
+                    b.Lathe(m, Vector3.zero, Profil(0.42f, 0, 0.4f, 0.1f, 0.3f, 0.2f), 14);
                     b.Round(m, V(0, 0.6f, -0.08f), V(0.36f, 1.1f, 0.6f), 0.17f, 4, Rot(18, 0, 0)); b.Round(m, V(0, 1.2f, 0.22f), V(0.3f, 0.34f, 0.74f), 0.14f, 4, Rot(28, 0, 0));
                     b.Round(m, V(0, 1.02f, 0.52f), V(0.22f, 0.24f, 0.26f), 0.1f, 4, Rot(28, 0, 0));
-                    for (int s = -1; s <= 1; s += 2) { b.Cyl(m, V(s * 0.1f, 1.36f, 0), V(s * 0.13f, 1.6f, -0.02f), 0.06f, 0.01f, 6); b.Sphere("Siyah", V(s * 0.145f, 1.26f, 0.25f), Vector3.one * 0.06f, 3); }
+                    foreach (int s in Yanlar) { b.Cyl(m, V(s * 0.1f, 1.36f, 0), V(s * 0.13f, 1.6f, -0.02f), 0.06f, 0.01f, 6); b.Sphere("Siyah", V(s * 0.145f, 1.26f, 0.25f), Vector3.one * 0.06f, 3); }
                     for (int i = 0; i < 6; i++) b.Rock(m, V(0, 1.4f - i * 0.18f, -0.18f - i * 0.055f), V(0.13f, 0.28f, 0.26f), i, 0.2f);
                 }
                 else // Soyut: iç içe halkalar
@@ -384,8 +381,8 @@ namespace Bekci.EditorTools
             {
                 b.Box("AhsapKoyu", V(0, 0.4f, 0), V(len, 0.8f, w), 0.02f); b.Box("Pirinc", V(0, 0.06f, 0), V(len + 0.06f, 0.12f, w + 0.06f), 0.02f);
                 b.Box("Kadife", V(0, 0.81f, 0), V(len - 0.12f, 0.04f, w - 0.12f), 0.01f);
-                for (int a = -1; a <= 1; a += 2) for (int c = -1; c <= 1; c += 2) b.Box("Pirinc", V(a * (len / 2 - 0.03f), 1.2f, c * (w / 2 - 0.03f)), V(0.05f, 0.8f, 0.05f), 0.01f);
-                for (int a = -1; a <= 1; a += 2)
+                foreach (int a in Yanlar) foreach (int c in Yanlar) b.Box("Pirinc", V(a * (len / 2 - 0.03f), 1.2f, c * (w / 2 - 0.03f)), V(0.05f, 0.8f, 0.05f), 0.01f);
+                foreach (int a in Yanlar)
                 {
                     b.Box("Pirinc", V(0, 1.6f, a * (w / 2 - 0.03f)), V(len, 0.05f, 0.05f), 0.01f); b.Box("Pirinc", V(a * (len / 2 - 0.03f), 1.6f, 0), V(0.05f, 0.05f, w), 0.01f);
                 }
@@ -396,15 +393,15 @@ namespace Bekci.EditorTools
                     switch ((kind + i) % 4)
                     {
                         case 0: // Amfora
-                            b.Lathe("Terakota", o, new[] { new Vector2(0.08f, 0), new Vector2(0.1f, 0.03f), new Vector2(0.21f, 0.24f), new Vector2(0.17f, 0.38f), new Vector2(0.07f, 0.46f), new Vector2(0.11f, 0.54f) }, 16, true);
+                            b.Lathe("Terakota", o, Profil(0.08f, 0, 0.1f, 0.03f, 0.21f, 0.24f, 0.17f, 0.38f, 0.07f, 0.46f, 0.11f, 0.54f), 16, true);
                             b.Torus("Siyah", o + V(0, 0.25f, 0), 0.207f, 0.012f); break;
                         case 1: // Taç
-                            b.Lathe("Altin", o, new[] { new Vector2(0.17f, 0.12f), new Vector2(0.19f, 0.14f), new Vector2(0.19f, 0.26f) }, 20);
+                            b.Lathe("Altin", o, Profil(0.17f, 0.12f, 0.19f, 0.14f, 0.19f, 0.26f), 20);
                             for (int k = 0; k < 7; k++) { float a = k * Mathf.PI * 2 / 7; Vector3 d = V(Mathf.Cos(a) * 0.19f, 0.26f, Mathf.Sin(a) * 0.19f); b.Cyl("Altin", o + d, o + d + V(0, 0.13f, 0), 0.04f, 0.005f, 5); b.Sphere("Plastik", o + d + V(0, 0.14f, 0), Vector3.one * 0.045f, 2); }
                             b.Sphere("Kadife", o + V(0, 0.07f, 0), V(0.46f, 0.16f, 0.46f), 4); break;
                         case 2: // Maske
                             b.Sphere("Altin", o + V(0, 0.28f, 0), V(0.3f, 0.44f, 0.16f), 5); b.Box("UniformaKoyu", o + V(0, 0.32f, -0.03f), V(0.46f, 0.46f, 0.06f), 0.03f);
-                            for (int s = -1; s <= 1; s += 2) b.Sphere("Siyah", o + V(s * 0.065f, 0.32f, 0.072f), V(0.07f, 0.03f, 0.02f), 3); break;
+                            foreach (int s in Yanlar) b.Sphere("Siyah", o + V(s * 0.065f, 0.32f, 0.072f), V(0.07f, 0.03f, 0.02f), 3); break;
                         default: // Küre
                             b.Cyl("Pirinc", o, o + V(0, 0.1f, 0), 0.12f, 0.04f); b.Sphere("DuvarTurkuaz", o + V(0, 0.29f, 0), Vector3.one * 0.32f, 6);
                             b.Torus("Pirinc", o + V(0, 0.29f, 0), 0.19f, 0.012f, Rot(66, 0, 0)); break;
@@ -420,11 +417,11 @@ namespace Bekci.EditorTools
         {
             Obj("Tablo", p, pos, yaw, "Tablo" + seed, b =>
             {
-                for (int s = -1; s <= 1; s += 2) { b.Box("Altin", V(0, s * h / 2, 0.03f), V(w + 0.16f, 0.1f, 0.09f), 0.03f); b.Box("Altin", V(s * w / 2, 0, 0.03f), V(0.1f, h + 0.1f, 0.09f), 0.03f); }
+                foreach (int s in Yanlar) { b.Box("Altin", V(0, s * h / 2, 0.03f), V(w + 0.16f, 0.1f, 0.09f), 0.03f); b.Box("Altin", V(s * w / 2, 0, 0.03f), V(0.1f, h + 0.1f, 0.09f), 0.03f); }
                 string[][] c = { new[] { "Uniforma", "PlastikSari", "YaprakKoyu" }, new[] { "Terakota", "IsikSicak", "AhsapKoyu" }, new[] { "DuvarTurkuaz", "Beyaz", "UniformaKoyu" }, new[] { "HaliMor", "Mantar", "Siyah" }, new[] { "YaprakAcik", "Beyaz", "Yaprak" }, new[] { "UniformaKoyu", "Kemik", "Kadife" } };
                 string[] k = c[seed % c.Length];
                 b.Box(k[0], V(0, 0, 0.01f), V(w, h, 0.02f), 0.002f);
-                b.Lathe(k[1], V(w * 0.2f, h * 0.18f, 0.02f), new[] { new Vector2(h * 0.17f, 0), new Vector2(h * 0.17f, 0.012f), new Vector2(0, 0.012f) }, 18, false, Rot(90, 0, 0));
+                b.Lathe(k[1], V(w * 0.2f, h * 0.18f, 0.02f), Profil(h * 0.17f, 0, h * 0.17f, 0.012f, 0, 0.012f), 18, false, Rot(90, 0, 0));
                 b.Tri(k[2], V(-w / 2, -h / 2, 0.034f), V(-w * 0.1f, h * 0.22f, 0.034f), V(w * 0.3f, -h / 2, 0.034f), Vector3.forward);
                 b.Tri(k[2], V(-w * 0.05f, -h / 2, 0.038f), V(w * 0.25f, 0, 0.038f), V(w / 2, -h / 2, 0.038f), Vector3.forward);
             });
@@ -436,7 +433,7 @@ namespace Bekci.EditorTools
             {
                 b.Round(seat, V(0, 0.43f, 0), V(1.7f, 0.14f, 0.55f), 0.06f, 3);
                 b.Box("AhsapKoyu", V(0, 0.34f, 0), V(1.6f, 0.07f, 0.5f), 0.015f);
-                for (int a = -1; a <= 1; a += 2) for (int c = -1; c <= 1; c += 2) b.Cyl("Pirinc", V(a * 0.72f, 0, c * 0.2f), V(a * 0.68f, 0.32f, c * 0.18f), 0.025f, 0.035f, 8);
+                foreach (int a in Yanlar) foreach (int c in Yanlar) b.Cyl("Pirinc", V(a * 0.72f, 0, c * 0.2f), V(a * 0.68f, 0.32f, c * 0.18f), 0.025f, 0.035f, 8);
             });
             Solid(go, V(0, 0.35f, 0), V(1.6f, 0.7f, 0.5f));
         }
@@ -444,8 +441,8 @@ namespace Bekci.EditorTools
         // =====================================================================
         //  3 · DOĞA TARİHİ: tepeler, patika, orman, dinozor iskeleti
         // =====================================================================
-        static readonly Vector2[] TrailA = { new Vector2(56, 42), new Vector2(62, 43.5f), new Vector2(67, 45), new Vector2(73.5f, 42), new Vector2(72, 36), new Vector2(70, 30) };
-        static readonly Vector2[] TrailB = { new Vector2(67, 45), new Vector2(65, 50), new Vector2(66, 55), new Vector2(73, 56.5f), new Vector2(79, 52), new Vector2(79, 45), new Vector2(73.5f, 42) };
+        static readonly Vector2[] TrailA = { V2(56, 42), V2(62, 43.5f), V2(67, 45), V2(73.5f, 42), V2(72, 36), V2(70, 30) };
+        static readonly Vector2[] TrailB = { V2(67, 45), V2(65, 50), V2(66, 55), V2(73, 56.5f), V2(79, 52), V2(79, 45), V2(73.5f, 42) };
 
         static float DistTo(Vector2 p, Vector2[] line)
         {
@@ -465,7 +462,7 @@ namespace Bekci.EditorTools
             float y = Hill(61, 55.5f, 1.7f, 2.9f) + Hill(79.5f, 48.5f, 1.8f, 3.1f) + Hill(63, 36, 1.3f, 2.6f) + Hill(79, 34.5f, 1.2f, 2.6f) + Hill(75, 57, 0.8f, 2.4f) + Hill(67, 45, 0.45f, 2.2f);
             y += (Mathf.PerlinNoise(x * 0.33f, z * 0.33f) - 0.45f) * 0.3f;
             // Kapı önleri ve iskeletin altı düz
-            float door = Mathf.Min(Vector2.Distance(new Vector2(x, z), new Vector2(56, 42)), Vector2.Distance(new Vector2(x, z), new Vector2(70, 30)));
+            float door = Mathf.Min(Vector2.Distance(V2(x, z), V2(56, 42)), Vector2.Distance(V2(x, z), V2(70, 30)));
             float flat = Mathf.SmoothStep(0, 1, (door - 2.3f) / 4f);
             var plinth = R(66.5f, 48.6f, 75.5f, 53.2f);
             float dp = Mathf.Max(Mathf.Max(plinth.xMin - x, x - plinth.xMax), Mathf.Max(plinth.yMin - z, z - plinth.yMax));
@@ -490,7 +487,7 @@ namespace Bekci.EditorTools
                 void T(Vector3 p, Vector3 q, Vector3 s)
                 {
                     Vector3 c = (p + q + s) / 3;
-                    float d = Mathf.Min(DistTo(new Vector2(c.x, c.z), TrailA), DistTo(new Vector2(c.x, c.z), TrailB));
+                    float d = Mathf.Min(DistTo(V2(c.x, c.z), TrailA), DistTo(V2(c.x, c.z), TrailB));
                     b.Tri(d < 1.05f ? "Toprak" : Mathf.PerlinNoise(c.x * 0.4f + 9, c.z * 0.4f) > 0.55f ? "CimAcik" : "Cim", p, q, s, Vector3.up);
                 }
                 for (int j = 0; j < m; j++)
@@ -500,7 +497,7 @@ namespace Bekci.EditorTools
                     else { T(g[i, j], g[i, j + 1], g[i + 1, j]); T(g[i + 1, j], g[i, j + 1], g[i + 1, j + 1]); }
                 }
             });
-            GroundCollider(go, go.GetComponent<MeshFilter>().sharedMesh);
+            GroundCollider(go);
         }
 
         static void BuildRegion3(Transform r)
@@ -532,7 +529,7 @@ namespace Bekci.EditorTools
             for (int i = 0; i < 95; i++)
             {
                 float x = 57 + (float)rnd.NextDouble() * 26, z = 31 + (float)rnd.NextDouble() * 28;
-                var q = new Vector2(x, z);
+                var q = V2(x, z);
                 if (Mathf.Min(DistTo(q, TrailA), DistTo(q, TrailB)) < 1.4f || R(66, 48, 76.4f, 53.6f).Contains(q)) continue;
                 int k = i % 5;
                 Obj("Bitki", r, OnGround(x, z) - Vector3.up * 0.03f, (float)rnd.NextDouble() * 360, "Bitki" + k, b =>
@@ -556,8 +553,8 @@ namespace Bekci.EditorTools
         static void Mushroom(MeshYapici b, Vector3 o, float s)
         {
             b.Cyl("Kemik", o, o + V(0, 0.2f, 0) * s, 0.035f * s, 0.028f * s, 8);
-            b.Lathe("Mantar", o + V(0, 0.17f, 0) * s, new[] { new Vector2(0.12f, 0) * s, new Vector2(0.11f, 0.05f) * s, new Vector2(0.06f, 0.1f) * s, new Vector2(0, 0.12f) * s }, 10, true);
-            b.Lathe("IsikTurkuaz", o + V(0, 0.165f, 0) * s, new[] { new Vector2(0, 0) * s, new Vector2(0.11f, 0.001f) * s }, 10);
+            b.Lathe("Mantar", o + V(0, 0.17f, 0) * s, Profil(0.12f * s, 0 * s, 0.11f * s, 0.05f * s, 0.06f * s, 0.1f * s, 0 * s, 0.12f * s), 10, true);
+            b.Lathe("IsikTurkuaz", o + V(0, 0.165f, 0) * s, Profil(0 * s, 0 * s, 0.11f * s, 0.001f * s), 10);
         }
 
         static void Boulder(Transform p, float x, float z, Vector3 size, int seed)
@@ -584,7 +581,7 @@ namespace Bekci.EditorTools
                 {
                     b.Cyl("AhsapKoyu", V(0, 0, 0), V(0, 0.9f, 0), 0.17f, 0.13f, 8);
                     for (int i = 0; i < 4; i++)
-                        b.Lathe(i % 2 == 0 ? "YaprakKoyu" : "Yaprak", V(0, 0.65f + i * 0.62f, 0), new[] { new Vector2(0, 0.08f), new Vector2(0.98f - i * 0.22f, 0), new Vector2(0.04f, 1.0f) }, 9, false, Rot(0, i * 25, 0));
+                        b.Lathe(i % 2 == 0 ? "YaprakKoyu" : "Yaprak", V(0, 0.65f + i * 0.62f, 0), Profil(0, 0.08f, 0.98f - i * 0.22f, 0, 0.04f, 1.0f), 9, false, Rot(0, i * 25, 0));
                 }
             });
             go.transform.localScale = Vector3.one * s;
@@ -597,8 +594,8 @@ namespace Bekci.EditorTools
             var go = Obj("Patika feneri", p, pos, 0, "PatikaFeneri", b =>
             {
                 b.Cyl("AhsapKoyu", V(0, -0.1f, 0), V(0, 1.15f, 0), 0.05f, 0.04f, 8); b.Round("IsikSicak", V(0, 1.28f, 0), V(0.17f, 0.22f, 0.17f), 0.04f, 2);
-                for (int a = -1; a <= 1; a += 2) for (int c = -1; c <= 1; c += 2) b.Cyl("AhsapKoyu", V(a * 0.1f, 1.14f, c * 0.1f), V(a * 0.1f, 1.42f, c * 0.1f), 0.012f, 0.012f, 5);
-                b.Lathe("AhsapKoyu", V(0, 1.41f, 0), new[] { new Vector2(0, 0), new Vector2(0.2f, 0), new Vector2(0, 0.14f) }, 4, false, Rot(0, 45, 0));
+                foreach (int a in Yanlar) foreach (int c in Yanlar) b.Cyl("AhsapKoyu", V(a * 0.1f, 1.14f, c * 0.1f), V(a * 0.1f, 1.42f, c * 0.1f), 0.012f, 0.012f, 5);
+                b.Lathe("AhsapKoyu", V(0, 1.41f, 0), Profil(0, 0, 0.2f, 0, 0, 0.14f), 4, false, Rot(0, 45, 0));
             });
             Solid(go, V(0, 0.7f, 0), V(0.2f, 1.4f, 0.2f));
             PointLight("Fener ışığı", p, pos + V(0, 1.6f, 0), "FFC27A", 6, 6);
@@ -627,7 +624,7 @@ namespace Bekci.EditorTools
                     float t = 2.9f + i * 0.27f, rad = 0.36f + 0.3f * Mathf.Sin((i + 1) / 10f * Mathf.PI); Vector3 p = At(t);
                     b.Torus(k, p + V(0, -rad * 0.95f, 0), rad, 0.033f, Rot(0, 90, 0) * Rot(90, 0, 0) * Rot(0, -70, 0), 18, 320, 6);
                 }
-                for (int side = -1; side <= 1; side += 2)
+                foreach (int side in Yanlar)
                 {
                     b.Rock(k, At(2.7f) + V(0, -0.12f, side * 0.24f), V(0.62f, 0.42f, 0.14f), 3, 0.15f);
                     Leg(b, At(2.7f) + V(0, -0.2f, side * 0.34f), V(-1.05f, 1.2f, side * 0.5f), V(-1.75f, 0.75f, side * 0.5f), V(-1.45f, 0.36f, side * 0.52f), 0.1f);
@@ -636,7 +633,7 @@ namespace Bekci.EditorTools
                 // Kafatası
                 Vector3 h = V(3.55f, 3.72f, 0.1f);
                 b.Round(k, h, V(0.62f, 0.36f, 0.4f), 0.13f, 4, Rot(0, 0, -10)); b.Round(k, h + V(0.45f, -0.1f, 0), V(0.62f, 0.22f, 0.3f), 0.08f, 3, Rot(0, 0, -12)); b.Round(k, h + V(0.35f, -0.34f, 0), V(0.8f, 0.09f, 0.26f), 0.04f, 3, Rot(0, 0, -22));
-                for (int side = -1; side <= 1; side += 2)
+                foreach (int side in Yanlar)
                 {
                     b.Sphere("Siyah", h + V(0.05f, 0.03f, side * 0.185f), V(0.16f, 0.14f, 0.06f), 4);
                     for (int i = 0; i < 6; i++) b.Cyl("Beyaz", h + V(0.22f + i * 0.09f, -0.19f - i * 0.02f, side * 0.11f), h + V(0.22f + i * 0.09f, -0.29f - i * 0.02f, side * 0.11f), 0.02f, 0.003f, 4);
@@ -661,10 +658,10 @@ namespace Bekci.EditorTools
             Stepped("Çukur meydan", r, R(60, 8, 73, 24), 2.5f, 0f, -0.9f, "KumTasiKoyu", "Pirinc", "AcikMermer");
             var fountain = Obj("Fıskiyeli havuz", r, V(66.5f, -0.9f, 16), 0, "Havuz", b =>
             {
-                b.Lathe("KumTasi", Vector3.zero, new[] { new Vector2(2.1f, 0), new Vector2(2.1f, 0.12f), new Vector2(1.95f, 0.16f), new Vector2(1.95f, 0.5f), new Vector2(2.08f, 0.56f), new Vector2(2.08f, 0.66f), new Vector2(1.72f, 0.66f), new Vector2(1.7f, 0.3f), new Vector2(0, 0.28f) }, 28);
-                b.Lathe("SuTemiz", V(0, 0.54f, 0), new[] { new Vector2(1.72f, 0), new Vector2(0, 0.002f) }, 28);
-                b.Lathe("AcikMermer", V(0, 0.28f, 0), new[] { new Vector2(0.34f, 0), new Vector2(0.2f, 0.2f), new Vector2(0.14f, 0.8f), new Vector2(0.22f, 0.92f), new Vector2(0.85f, 1.12f), new Vector2(0.9f, 1.2f), new Vector2(0.8f, 1.2f), new Vector2(0.2f, 1.08f), new Vector2(0.1f, 1.5f), new Vector2(0.34f, 1.64f), new Vector2(0.38f, 1.7f), new Vector2(0, 1.66f) }, 20, true);
-                b.Lathe("SuTemiz", V(0, 1.44f, 0), new[] { new Vector2(0.8f, 0), new Vector2(0, 0.002f) }, 20);
+                b.Lathe("KumTasi", Vector3.zero, Profil(2.1f, 0, 2.1f, 0.12f, 1.95f, 0.16f, 1.95f, 0.5f, 2.08f, 0.56f, 2.08f, 0.66f, 1.72f, 0.66f, 1.7f, 0.3f, 0, 0.28f), 28);
+                b.Lathe("SuTemiz", V(0, 0.54f, 0), Profil(1.72f, 0, 0, 0.002f), 28);
+                b.Lathe("AcikMermer", V(0, 0.28f, 0), Profil(0.34f, 0, 0.2f, 0.2f, 0.14f, 0.8f, 0.22f, 0.92f, 0.85f, 1.12f, 0.9f, 1.2f, 0.8f, 1.2f, 0.2f, 1.08f, 0.1f, 1.5f, 0.34f, 1.64f, 0.38f, 1.7f, 0, 1.66f), 20, true);
+                b.Lathe("SuTemiz", V(0, 1.44f, 0), Profil(0.8f, 0, 0, 0.002f), 20);
                 for (int i = 0; i < 12; i++)
                 {
                     float a = i * Mathf.PI / 6; Vector3 d = V(Mathf.Cos(a), 0, Mathf.Sin(a)), p = d * 0.86f + V(0, 1.46f, 0);
@@ -680,16 +677,16 @@ namespace Bekci.EditorTools
             // Teras
             Platform("Teras", r, R(77, 16, 83.9f, 29.9f), 0f, 0.9f, "Parke", "KumTasi", "Pirinc");
             Ramp("Teras merdiveni", r, R(74.5f, 20, 77, 25), Vector2Int.right, 0f, 0.9f, "KumTasi", true, "Pirinc");
-            Rail(r, new Vector2(77, 16), new Vector2(77, 20), 0, 0.9f, 0.9f, "pirinc"); Rail(r, new Vector2(77, 25), new Vector2(77, 29.8f), 0, 0.9f, 0.9f, "pirinc");
-            Rail(r, new Vector2(77, 16), new Vector2(83.8f, 16), 0, 0.9f, 0.9f, "pirinc");
-            Rail(r, new Vector2(74.5f, 20), new Vector2(77, 20), 0, 0f, 0.9f, "pirinc"); Rail(r, new Vector2(74.5f, 25), new Vector2(77, 25), 0, 0f, 0.9f, "pirinc");
+            Rail(r, V2(77, 16), V2(77, 20), 0, 0.9f, 0.9f, "pirinc"); Rail(r, V2(77, 25), V2(77, 29.8f), 0, 0.9f, 0.9f, "pirinc");
+            Rail(r, V2(77, 16), V2(83.8f, 16), 0, 0.9f, 0.9f, "pirinc");
+            Rail(r, V2(74.5f, 20), V2(77, 20), 0, 0f, 0.9f, "pirinc"); Rail(r, V2(74.5f, 25), V2(77, 25), 0, 0f, 0.9f, "pirinc");
             Table(r, 80, 19); Table(r, 81.5f, 23); Table(r, 79.8f, 26.6f);
             Planter(r, 83, 29, 1); Planter(r, 78, 29, 0); Planter(r, 83, 17, 1);
 
             // Şarj istasyonu (Görev 4)
             Obj("Şarj istasyonu (alan)", r, V(78, 0, 6), 0, "SarjAlani", b =>
             {
-                b.Lathe("MetalKoyu", Vector3.zero, new[] { new Vector2(3.6f, 0), new Vector2(3.5f, 0.05f), new Vector2(0, 0.055f) }, 32);
+                b.Lathe("MetalKoyu", Vector3.zero, Profil(3.6f, 0, 3.5f, 0.05f, 0, 0.055f), 32);
                 b.Torus("IsikYesil", V(0, 0.05f, 0), 3.1f, 0.03f, null, 40, 360, 6); b.Torus("IsikYesil", V(0, 0.05f, 0), 1.2f, 0.025f, null, 28, 360, 6);
                 b.Tri("IsikYesil", V(0.28f, 0.07f, 0.95f), V(-0.42f, 0.07f, -0.1f), V(0.05f, 0.07f, -0.1f), Vector3.up); b.Tri("IsikYesil", V(-0.28f, 0.07f, -0.95f), V(0.42f, 0.07f, 0.1f), V(-0.05f, 0.07f, 0.1f), Vector3.up);
             });
@@ -705,7 +702,7 @@ namespace Bekci.EditorTools
             }
             PointLight("Şarj ışığı", r, V(78, 2, 6), "5CFF8C", 8, 10);
 
-            foreach (var c in new[] { new Vector2(58, 2), new Vector2(58, 28), new Vector2(65, 1.7f), new Vector2(72, 1.7f), new Vector2(66, 28.4f), new Vector2(74, 28.4f), new Vector2(58, 9), new Vector2(58, 21) }) Planter(r, c.x, c.y, ((int)c.x + (int)c.y) % 2);
+            foreach (Vector2 c in Profil(58, 2, 58, 28, 65, 1.7f, 72, 1.7f, 66, 28.4f, 74, 28.4f, 58, 9, 58, 21)) Planter(r, c.x, c.y, ((int)c.x + (int)c.y) % 2);
             Bench(r, 62, 6, 0, "DuvarTurkuaz"); Bench(r, 70, 6, 0, "DuvarTurkuaz"); Bench(r, 62.6f, 26, 0, "DuvarTurkuaz");
             foreach (float z in new[] { 5f, 12f, 18f, 25f }) Column(r, 56.75f, z, "KumTasi", "Pirinc");
             foreach (float x in new[] { 60f, 64f }) Column(r, x, 29.2f, "KumTasi", "Pirinc");
@@ -728,8 +725,8 @@ namespace Bekci.EditorTools
         {
             var go = Obj("Saksı", p, OnGround(x, z), x * 37 + z * 11, "Saksi" + type, b =>
             {
-                b.Lathe(type == 0 ? "Terakota" : "KumTasiKoyu", Vector3.zero, new[] { new Vector2(0, 0), new Vector2(0.42f, 0), new Vector2(0.56f, 0.55f), new Vector2(0.62f, 0.6f), new Vector2(0.62f, 0.7f), new Vector2(0.5f, 0.7f), new Vector2(0.48f, 0.6f), new Vector2(0, 0.6f) }, 16);
-                b.Lathe("Toprak", V(0, 0.61f, 0), new[] { new Vector2(0.5f, 0), new Vector2(0, 0.03f) }, 14);
+                b.Lathe(type == 0 ? "Terakota" : "KumTasiKoyu", Vector3.zero, Profil(0, 0, 0.42f, 0, 0.56f, 0.55f, 0.62f, 0.6f, 0.62f, 0.7f, 0.5f, 0.7f, 0.48f, 0.6f, 0, 0.6f), 16);
+                b.Lathe("Toprak", V(0, 0.61f, 0), Profil(0.5f, 0, 0, 0.03f), 14);
                 if (type == 0)
                     for (int i = 0; i < 5; i++) { float a = i * 1.26f; b.Rock(i % 2 == 0 ? "Yaprak" : "YaprakAcik", V(Mathf.Cos(a) * 0.26f, 0.95f + (i % 3) * 0.16f, Mathf.Sin(a) * 0.26f), V(0.72f, 0.66f, 0.72f), i + 30, 0.25f); }
                 else
@@ -757,9 +754,9 @@ namespace Bekci.EditorTools
         {
             var go = Obj("Kafe masası", p, OnGround(x, z), x * 30, "Masa", b =>
             {
-                b.Lathe("AcikMermer", V(0, 0.72f, 0), new[] { new Vector2(0, 0), new Vector2(0.5f, 0), new Vector2(0.52f, 0.02f), new Vector2(0.5f, 0.05f), new Vector2(0, 0.05f) }, 20); b.Cyl("Pirinc", V(0, 0.03f, 0), V(0, 0.72f, 0), 0.04f); b.Cyl("Pirinc", V(0, 0, 0), V(0, 0.04f, 0), 0.28f, 0.22f, 16);
-                b.Lathe("IsikSicak", V(0, 0.77f, 0), new[] { new Vector2(0, 0), new Vector2(0.05f, 0), new Vector2(0.04f, 0.1f), new Vector2(0, 0.12f) }, 10);
-                for (int i = 0; i < 3; i++) { b.matrix = Matrix4x4.Rotate(Rot(0, i * 120, 0)); b.Round("DuvarTurkuaz", V(0, 0.45f, 0.82f), V(0.4f, 0.08f, 0.4f), 0.04f, 2); b.Round("DuvarTurkuaz", V(0, 0.72f, 1.02f), V(0.4f, 0.4f, 0.05f), 0.02f, 2, Rot(8, 0, 0)); for (int s = -1; s <= 1; s += 2) for (int d = -1; d <= 1; d += 2) b.Cyl("Pirinc", V(s * 0.17f, 0, 0.82f + d * 0.17f), V(s * 0.15f, 0.42f, 0.82f + d * 0.15f), 0.015f, 0.015f, 6); }
+                b.Lathe("AcikMermer", V(0, 0.72f, 0), Profil(0, 0, 0.5f, 0, 0.52f, 0.02f, 0.5f, 0.05f, 0, 0.05f), 20); b.Cyl("Pirinc", V(0, 0.03f, 0), V(0, 0.72f, 0), 0.04f); b.Cyl("Pirinc", V(0, 0, 0), V(0, 0.04f, 0), 0.28f, 0.22f, 16);
+                b.Lathe("IsikSicak", V(0, 0.77f, 0), Profil(0, 0, 0.05f, 0, 0.04f, 0.1f, 0, 0.12f), 10);
+                for (int i = 0; i < 3; i++) { b.matrix = Matrix4x4.Rotate(Rot(0, i * 120, 0)); b.Round("DuvarTurkuaz", V(0, 0.45f, 0.82f), V(0.4f, 0.08f, 0.4f), 0.04f, 2); b.Round("DuvarTurkuaz", V(0, 0.72f, 1.02f), V(0.4f, 0.4f, 0.05f), 0.02f, 2, Rot(8, 0, 0)); foreach (int s in Yanlar) foreach (int d in Yanlar) b.Cyl("Pirinc", V(s * 0.17f, 0, 0.82f + d * 0.17f), V(s * 0.15f, 0.42f, 0.82f + d * 0.15f), 0.015f, 0.015f, 6); }
                 b.matrix = Matrix4x4.identity;
             });
             Solid(go, V(0, 0.5f, 0), V(1.7f, 1, 1.7f));
@@ -780,17 +777,17 @@ namespace Bekci.EditorTools
                 Stepped("Elmas kürsüsü", r, R(x - 4, 6, x + 4, 14), 2f, 0f, 0.8f, "KoyuMermer", "Altin", "AcikMermer");
                 var ped = Obj("Kaide", r, V(x, 0.8f, 10), 0, "ElmasKaidesi", b =>
                 {
-                    b.Lathe("KoyuMermer", Vector3.zero, new[] { new Vector2(0.62f, 0), new Vector2(0.62f, 0.12f), new Vector2(0.42f, 0.2f), new Vector2(0.36f, 0.75f), new Vector2(0.5f, 0.9f), new Vector2(0.52f, 1), new Vector2(0, 1) }, 8);
+                    b.Lathe("KoyuMermer", Vector3.zero, Profil(0.62f, 0, 0.62f, 0.12f, 0.42f, 0.2f, 0.36f, 0.75f, 0.5f, 0.9f, 0.52f, 1, 0, 1), 8);
                     b.Torus("Altin", V(0, 0.15f, 0), 0.57f, 0.035f); b.Torus("Altin", V(0, 0.95f, 0), 0.5f, 0.03f); b.Sphere("Kadife", V(0, 1, 0), V(0.7f, 0.2f, 0.7f), 5);
                 });
                 Solid(ped, V(0, 0.5f, 0), V(1.1f, 1, 1.1f));
                 var gem = Obj("Elmas", r, V(x, 2.18f, 10), 0, "Elmas" + (i + 1), b =>
-                    b.Lathe("Elmas" + (i + 1), V(0, -0.24f, 0), new[] { new Vector2(0, 0), new Vector2(0.42f, 0.46f), new Vector2(0.42f, 0.50f), new Vector2(0.27f, 0.68f), new Vector2(0, 0.68f) }, 8), false);
+                    b.Lathe("Elmas" + (i + 1), V(0, -0.24f, 0), Profil(0, 0, 0.42f, 0.46f, 0.42f, 0.50f, 0.27f, 0.68f, 0, 0.68f), 8), false);
                 gem.AddComponent<DonenObje>();
                 Spot("Elmas spotu", r, V(x, 7.5f, 8.2f), V(x, 1.6f, 10), hex[i], 10, 45, 40, true);
                 PointLight("Elmas parıltısı", r, V(x, 2.7f, 10), hex[i], 7.5f, 7);
                 Obj("Elmas hüzmesi", r, Vector3.zero, 0, null, b => b.Beam("Huzme", V(x, 8, 10), V(x, 0.8f, 10), 0.35f, 1.5f), false);
-                for (int a = -1; a <= 1; a += 2) for (int c = -1; c <= 1; c += 2) RopePost(r, V(x + a * 1.55f, 0.8f, 10 + c * 1.55f));
+                foreach (int a in Yanlar) foreach (int c in Yanlar) RopePost(r, V(x + a * 1.55f, 0.8f, 10 + c * 1.55f));
                 Carpet(r, R(x - 1.2f, 14.1f, x + 1.2f, 24.5f), 0f, "HaliMor");
                 FloorLabel(r, names[i], V(x, 0, 4.4f), 0.85f);
             }
@@ -801,7 +798,7 @@ namespace Bekci.EditorTools
             for (int i = 0; i < 3; i++) { if (i != 1) Safe(r, V(1, 0, 7 + i * 3f), 90); Safe(r, V(17, 0, 9 + i * 1.5f), 270); }
             Obj("Kasa kapısı", r, V(0.38f, 0, 10), 90, "KasaKapisi", b =>
             {
-                Quaternion f = Rot(90, 0, 0); b.Lathe("Metal", V(0, 1.35f, 0), new[] { new Vector2(1.3f, 0), new Vector2(1.3f, 0.12f), new Vector2(1.1f, 0.2f), new Vector2(0, 0.2f) }, 32, false, f); b.Torus("Altin", V(0, 1.35f, 0.14f), 1.15f, 0.05f, f, 36);
+                Quaternion f = Rot(90, 0, 0); b.Lathe("Metal", V(0, 1.35f, 0), Profil(1.3f, 0, 1.3f, 0.12f, 1.1f, 0.2f, 0, 0.2f), 32, false, f); b.Torus("Altin", V(0, 1.35f, 0.14f), 1.15f, 0.05f, f, 36);
                 for (int i = 0; i < 12; i++) { float a = i * Mathf.PI / 6; b.Sphere("Altin", V(Mathf.Cos(a) * 0.95f, 1.35f + Mathf.Sin(a) * 0.95f, 0.2f), Vector3.one * 0.11f, 3); }
                 b.Torus("MetalKoyu", V(0, 1.35f, 0.36f), 0.42f, 0.04f, f, 24); for (int i = 0; i < 3; i++) b.Cyl("MetalKoyu", V(Mathf.Cos(i * Mathf.PI / 3) * -0.55f, 1.35f - Mathf.Sin(i * Mathf.PI / 3) * 0.55f, 0.36f), V(Mathf.Cos(i * Mathf.PI / 3) * 0.55f, 1.35f + Mathf.Sin(i * Mathf.PI / 3) * 0.55f, 0.36f), 0.03f);
             });
@@ -872,9 +869,7 @@ namespace Bekci.EditorTools
         static Door MakeDoor(string name, Transform parent, Vector3 center, float width, bool alongX, bool locked, bool open, bool playerToggle, string style)
         {
             Vector3 size = alongX ? V(width, WallHeight, WallThickness) : V(WallThickness, WallHeight, width);
-            var root = new GameObject(name);
-            root.transform.SetParent(parent, false);
-            root.transform.position = center + Vector3.up * (WallHeight / 2);
+            GameObject root = Empty(name, parent, center + Vector3.up * (WallHeight / 2));
             root.layer = layerEngel;
             var col = root.AddComponent<BoxCollider>();
             col.size = size;
@@ -886,13 +881,13 @@ namespace Bekci.EditorTools
             Attach(panel, "KapiPanel" + style + width, b =>
             {
                 string body = style == "metal" ? "Metal" : "AhsapKoyu", trim = style == "metal" ? "PlastikSari" : "Pirinc";
-                for (int s = -1; s <= 1; s += 2)
+                foreach (int s in Yanlar)
                 {
                     float w = width / 2 - 0.03f, x = s * width / 4;
                     b.Box(body, V(x, 0, 0), V(w, WallHeight - 0.1f, 0.2f), 0.02f);
-                    for (int f = -1; f <= 1; f += 2)
+                    foreach (int f in Yanlar)
                     {
-                        for (int k = -1; k <= 1; k += 2) b.Box(style == "metal" ? "MetalKoyu" : "Ahsap", V(x, k * 0.56f, f * 0.1f), V(w - 0.4f, 0.9f, 0.05f), 0.03f);
+                        foreach (int k in Yanlar) b.Box(style == "metal" ? "MetalKoyu" : "Ahsap", V(x, k * 0.56f, f * 0.1f), V(w - 0.4f, 0.9f, 0.05f), 0.03f);
                         b.Box(trim, V(x, -1.12f, f * 0.105f), V(w - 0.1f, 0.12f, 0.03f), 0.01f); b.Cyl(trim, V(s * 0.18f, -0.25f, f * 0.17f), V(s * 0.18f, 0.25f, f * 0.17f), 0.03f);
                     }
                     b.Box(trim, V(x, WallHeight / 2 - 0.06f, 0), V(w, 0.06f, 0.22f), 0.015f);
@@ -903,11 +898,11 @@ namespace Bekci.EditorTools
             var frame = Obj(name + " çerçevesi", parent, center, alongX ? 0 : 90, "KapiCerceve" + style + width, b =>
             {
                 string m = style == "metal" ? "MetalKoyu" : "AcikMermer";
-                for (int s = -1; s <= 1; s += 2) { b.Box(m, V(s * (width / 2 + 0.12f), WallHeight / 2 + 0.08f, 0), V(0.34f, WallHeight + 0.16f, 0.62f), 0.04f); b.Box(style == "metal" ? "PlastikSari" : "Pirinc", V(s * (width / 2 + 0.12f), WallHeight + 0.2f, 0), V(0.42f, 0.1f, 0.7f), 0.03f); }
+                foreach (int s in Yanlar) { b.Box(m, V(s * (width / 2 + 0.12f), WallHeight / 2 + 0.08f, 0), V(0.34f, WallHeight + 0.16f, 0.62f), 0.04f); b.Box(style == "metal" ? "PlastikSari" : "Pirinc", V(s * (width / 2 + 0.12f), WallHeight + 0.2f, 0), V(0.42f, 0.1f, 0.7f), 0.03f); }
                 b.Box("Pirinc", V(0, 0.012f, 0), V(width, 0.024f, 0.5f), 0.006f);
             });
             var lamps = Obj(name + " lambaları", parent, center, alongX ? 0 : 90, "KapiLamba" + width, b =>
-            { for (int s = -1; s <= 1; s += 2) { b.Sphere("DurumIsigi", V(s * (width / 2 + 0.12f), WallHeight + 0.33f, 0), Vector3.one * 0.22f, 4); for (int f = -1; f <= 1; f += 2) b.Box("DurumIsigi", V(s * (width / 2 + 0.12f), 1.4f, f * 0.315f), V(0.08f, 0.7f, 0.02f), 0.008f); } }, false);
+            { foreach (int s in Yanlar) { b.Sphere("DurumIsigi", V(s * (width / 2 + 0.12f), WallHeight + 0.33f, 0), Vector3.one * 0.22f, 4); foreach (int f in Yanlar) b.Box("DurumIsigi", V(s * (width / 2 + 0.12f), 1.4f, f * 0.315f), V(0.08f, 0.7f, 0.02f), 0.008f); } }, false);
 
             var door = root.AddComponent<Door>();
             door.doorName = name; door.isOpen = open; door.locked = locked; door.playerCanToggle = playerToggle;

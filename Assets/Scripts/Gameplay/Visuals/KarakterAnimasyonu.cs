@@ -1,3 +1,4 @@
+using Bekci.AI;
 using UnityEngine;
 
 namespace Bekci.Oyun
@@ -26,10 +27,8 @@ namespace Bekci.Oyun
         [Tooltip("Sağ kol feneri ileri tutsun")]
         public bool holdsFlashlight = true;
 
-        Vector3 lastPosition;
-        Vector3 modelRest;
-        float speed, phase, amount, bank;
-        float lastYaw;
+        Vector3 lastPosition, modelRest;
+        float speed, phase, amount, bank, lastYaw;
 
         void Awake() { if (model != null) modelRest = model.localPosition; }
 
@@ -44,10 +43,9 @@ namespace Bekci.Oyun
             float dt = Time.deltaTime;
             if (dt <= 0f || model == null) return;
 
-            Vector3 delta = transform.position - lastPosition;
+            // Hızı ve dönüşü kök nesnenin hareketinden ölç
+            float measured = transform.position.FlatDistance(lastPosition) / dt;
             lastPosition = transform.position;
-            delta.y = 0f;
-            float measured = delta.magnitude / dt;
             if (measured > 20f) measured = 0f; // ışınlanma
             speed = Mathf.Lerp(speed, measured, 1f - Mathf.Exp(-12f * dt));
 
@@ -64,25 +62,20 @@ namespace Bekci.Oyun
             float s = Mathf.Sin(phase), c = Mathf.Cos(phase);
             float legA = legSwing * Mathf.Lerp(0.7f, 1.25f, run) * amount;
             float armA = armSwing * Mathf.Lerp(0.6f, 1.4f, run) * amount;
+            float kneeA = kneeBend * Mathf.Lerp(0.6f, 1.3f, run) * amount;
+            float elbow = -Mathf.Lerp(12f, 70f, run) * amount - 10f;
             float breath = Mathf.Sin(Time.time * 1.9f);
 
+            // Sol ve sağ ters fazda; fener tutan sağ kol neredeyse sabit kalır
             Set(legL, s * -legA);
             Set(legR, s * legA);
-            Set(shinL, Mathf.Max(0f, c) * kneeBend * Mathf.Lerp(0.6f, 1.3f, run) * amount + 2f);
-            Set(shinR, Mathf.Max(0f, -c) * kneeBend * Mathf.Lerp(0.6f, 1.3f, run) * amount + 2f);
-
-            if (armL) armL.localRotation = Quaternion.Euler(s * armA, 0f, -7f - breath * 1.2f);
-            Set(foreArmL, -Mathf.Lerp(12f, 70f, run) * amount - 10f);
-            if (holdsFlashlight)
-            {
-                if (armR) armR.localRotation = Quaternion.Euler(-18f - s * armA * 0.2f, 0f, 6f + breath);
-                Set(foreArmR, -62f);
-            }
-            else
-            {
-                if (armR) armR.localRotation = Quaternion.Euler(-s * armA, 0f, 7f + breath * 1.2f);
-                Set(foreArmR, -Mathf.Lerp(12f, 70f, run) * amount - 10f);
-            }
+            Set(shinL, Mathf.Max(0f, c) * kneeA + 2f);
+            Set(shinR, Mathf.Max(0f, -c) * kneeA + 2f);
+            Set(armL, s * armA, -7f - breath * 1.2f);
+            Set(foreArmL, elbow);
+            if (holdsFlashlight) Set(armR, -18f - s * armA * 0.2f, 6f + breath);
+            else Set(armR, -s * armA, 7f + breath * 1.2f);
+            Set(foreArmR, holdsFlashlight ? -62f : elbow);
 
             float bob = Mathf.Abs(c) * bobHeight * Mathf.Lerp(0.6f, 1.5f, run) * amount;
             model.localPosition = modelRest + Vector3.up * bob;
@@ -100,9 +93,6 @@ namespace Bekci.Oyun
             }
         }
 
-        static void Set(Transform t, float pitch)
-        {
-            if (t) t.localRotation = Quaternion.Euler(pitch, 0f, 0f);
-        }
+        static void Set(Transform t, float pitch, float roll = 0f) { if (t) t.localRotation = Quaternion.Euler(pitch, 0f, roll); }
     }
 }

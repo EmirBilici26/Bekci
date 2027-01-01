@@ -15,18 +15,18 @@ Sahne kurucu sahneyi baştan yazar. Sahnede elle düzenleme yapmaya başladıkta
 
 | Kod | İş | Durum | Nerede |
 |---|---|---|---|
-| Y-01 | Move, Sprint, Interact; koşma sesi olayı | Yazıldı | `Scripts/Gameplay/Player/PlayerController.cs`, `Input/PlayerControls.inputactions`, `AI/Perception/NoiseSystem.cs` |
+| Y-01 | Move, Sprint, Interact; koşma sesi olayı | Yazıldı | `Scripts/Gameplay/Player/PlayerController.cs`, `Input/PlayerControls.inputactions`, `AI/Perception/Hearing.cs` (`NoiseSystem`) |
 | Y-02 | Yol grafı: ızgara, zemin maliyetleri | Yazıldı | `AI/Pathfinding/GridGraph.cs`, `FloorCost.cs` |
-| Y-03 | A*: ikili yığın, oktil sezgisel, maliyetli kenar, birim testi | Yazıldı | `AI/Pathfinding/AStar.cs`, `MinHeap.cs`, `Editor/BekciTestleri.cs` |
+| Y-03 | A*: ikili yığın, oktil sezgisel, maliyetli kenar, birim testi | Yazıldı | `AI/Pathfinding/AStar.cs` (`MinHeap` dahil), `Editor/BekciTestleri.cs` |
 | Y-04 | Kapı kapanınca yeniden yol; Seek/Arrive ile yol takibi | Yazıldı | `Door.cs` → `GridGraph.UpdateArea` → `GraphChanged`; `AI/Steering/PathFollower.cs` |
 | Y-05 | Yardımcı önden gider, geride kalanı bekler; Görev 1 tetikleyicileri | Yazıldı (BT öncesi sürüm) | `NPC/Companion/CompanionController.cs`, `Quests/*` |
 | R-01 | Robot FSM: State deseni, 4 durum | Yazıldı | `AI/FSM/*`, `NPC/Guard/GuardStates.cs` |
 | R-02 | Duyusal bellek | Yazıldı | `AI/Perception/SensoryMemory.cs` |
 | R-03 | Görüş konisi + raycast, işitme; 2 farklı rota | Yazıldı | `Vision.cs`, `Hearing.cs`, sahne kurucuda Robot A/B rotaları |
 | R-04 | Görev 2 akışı: terminal, yakalanınca başarısızlık | Yazıldı | `QuestInteractable.cs`, `QuestManager.cs` |
-| G-01 | F1 çatısı: ortak çizim arayüzü | Yazıldı | `AI/DebugView/AIDebugView.cs`, `AIDebugDraw.cs` (`IAIDebugDrawable`) |
-| G-02 | GOAP WorldState, Action | Yazıldı | `AI/GOAP/WorldState.cs`, `GoapAction.cs` |
-| G-03 | Planlayıcı (geriye doğru, maliyetli) + 3 eylemlik test | Yazıldı | `AI/GOAP/GoapPlanner.cs`, `ThiefActionLibrary.cs` |
+| G-01 | F1 çatısı: ortak çizim arayüzü | Yazıldı | `AI/DebugView/AIDebugView.cs` (`AIBehaviour`, `AIDebugDraw`) |
+| G-02 | GOAP WorldState, Action | Yazıldı | `AI/GOAP/GoapPlanner.cs` (`WorldState`, `GoapAction`) |
+| G-03 | Planlayıcı (geriye doğru, maliyetli) + 3 eylemlik test | Yazıldı | `AI/GOAP/GoapPlanner.cs` (`ThiefActionLibrary` dahil) |
 | — | Harita blokajı (5 bölge, 84×60), kapılar, görev akışı | Yazıldı | `Editor/MuzeSahneKurucu.cs` |
 
 ## K1 kontrolünde denenecekler

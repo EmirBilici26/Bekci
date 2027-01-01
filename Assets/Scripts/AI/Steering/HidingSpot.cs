@@ -20,7 +20,7 @@ namespace Bekci.AI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => All.Clear();
 
-        void OnEnable() { if (!All.Contains(this)) All.Add(this); }
+        void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
 
         public Vector3 PointBehind(Vector3 threat) => PointBehind(transform.position, halfSize, margin, threat);
@@ -28,12 +28,11 @@ namespace Bekci.AI
         /// <summary>Engelin, tehdide göre öbür tarafındaki nokta (Buckland, Hide).</summary>
         public static Vector3 PointBehind(Vector3 center, Vector2 halfSize, float margin, Vector3 threat)
         {
-            Vector3 d = center - threat;
-            d.y = 0f;
+            Vector3 d = (center - threat).Flat();
             d = d.sqrMagnitude < 0.0001f ? Vector3.forward : d.normalized;
-            float tx = Mathf.Abs(d.x) > 0.001f ? halfSize.x / Mathf.Abs(d.x) : float.PositiveInfinity;
-            float tz = Mathf.Abs(d.z) > 0.001f ? halfSize.y / Mathf.Abs(d.z) : float.PositiveInfinity;
-            return center + d * (Mathf.Min(tx, tz) + margin);
+            // Merkezden d yönünde dikdörtgenin kenarına kadar olan uzaklık
+            float ToEdge(float half, float dir) => Mathf.Abs(dir) > 0.001f ? half / Mathf.Abs(dir) : float.PositiveInfinity;
+            return center + d * (Mathf.Min(ToEdge(halfSize.x, d.x), ToEdge(halfSize.y, d.z)) + margin);
         }
 
         /// <summary>
@@ -44,29 +43,26 @@ namespace Bekci.AI
         {
             best = null;
             point = self;
-            float bestScore = float.MaxValue;
+            float bestDistance = float.MaxValue;
+            GridGraph g = GridGraph.Instance;
             foreach (HidingSpot s in All)
             {
                 Vector3 p = s.PointBehind(threat);
-                if (!area.Contains(new Vector2(p.x, p.z))) continue;
-                float mine = Flat(p - self), theirs = Flat(p - threat);
-                if (mine > maxDistance || mine > theirs) continue;
-                GridGraph g = GridGraph.Instance;
+                float mine = p.FlatDistance(self);
+                // Ucuz elemeler önce, fizik sorguları sonra
+                if (!area.ContainsXZ(p) || mine >= bestDistance || mine > maxDistance || mine > p.FlatDistance(threat)) continue;
                 if (g != null)
                 {
                     Vector2Int c = g.WorldToCell(p);
                     if (!g.InBounds(c) || !g.TryGetNearestWalkable(c, out _, 1)) continue;
                     p.y = g.GroundHeight(p.x, p.z);
                 }
-                if (!Physics.Linecast(threat + Vector3.up * 1.5f, p + Vector3.up, occluders, QueryTriggerInteraction.Ignore)) continue;
-                if (mine >= bestScore) continue;
-                bestScore = mine;
+                if (!Ortak.Blocked(threat + Vector3.up * 1.5f, p + Vector3.up, occluders)) continue; // tehdit burayı görür
+                bestDistance = mine;
                 best = s;
                 point = p;
             }
             return best != null;
         }
-
-        static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
     }
 }

@@ -19,8 +19,5 @@ namespace Bekci.Oyun
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => All.Clear();
-
-        public static void Register(IInteractable i) { if (!All.Contains(i)) All.Add(i); }
-        public static void Unregister(IInteractable i) => All.Remove(i);
     }
 }

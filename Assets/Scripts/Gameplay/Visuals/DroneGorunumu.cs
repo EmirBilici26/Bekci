@@ -59,6 +59,7 @@ namespace Bekci.Oyun
             power = Mathf.MoveTowards(power, flying ? 1f : 0f, dt / 1.2f);
             float eased = Mathf.SmoothStep(0f, 1f, power);
 
+            // Gittiği yöne yatar, havada hafifçe salınır
             Vector3 local = vehicle != null ? transform.InverseTransformDirection(vehicle.Velocity) : Vector3.zero;
             Vector2 want = new Vector2(local.z, -local.x) / 5f * maxTilt;
             tilt = Vector2.Lerp(tilt, Vector2.ClampMagnitude(want, maxTilt), 1f - Mathf.Exp(-6f * dt));
@@ -70,25 +71,29 @@ namespace Bekci.Oyun
                 rotors[i].Rotate(0f, (i % 2 == 0 ? 1f : -1f) * rotorSpeed * eased * dt, 0f, Space.Self);
 
             shown = Color.Lerp(shown, StateColor(), 1f - Mathf.Exp(-10f * dt));
-            float pulse = guard != null && guard.FSM != null && guard.FSM.Current == guard.Chase ? 0.65f + 0.35f * Mathf.Sin(Time.time * 18f) : 1f;
+            float pulse = guard != null && guard.FSM.Current == guard.Chase ? 0.65f + 0.35f * Mathf.Sin(Time.time * 18f) : 1f;
             Color c = shown * ((flock != null ? 1f : eased) * pulse); // istasyondaki drone yeşil yanmaya devam eder
             block.SetColor(EmissionId, c);
             foreach (var r in glow) r.SetPropertyBlock(block);
 
-            float peak = Mathf.Max(0.001f, shown.maxColorComponent);
-            Color lightColor = shown / peak;
-            if (scanLight) { scanLight.color = Color.Lerp(lightColor, Color.white, 0.25f); scanLight.intensity = scanIntensity * eased; scanLight.enabled = eased > 0.01f; }
-            if (statusLight) { statusLight.color = lightColor; statusLight.intensity = statusIntensity * eased * pulse; statusLight.enabled = eased > 0.01f; }
+            Color lightColor = shown / Mathf.Max(0.001f, shown.maxColorComponent);
+            SetLight(scanLight, Color.Lerp(lightColor, Color.white, 0.25f), scanIntensity * eased, eased);
+            SetLight(statusLight, lightColor, statusIntensity * eased * pulse, eased);
+        }
+
+        static void SetLight(Light l, Color color, float intensity, float power)
+        {
+            if (!l) return;
+            l.color = color;
+            l.intensity = intensity;
+            l.enabled = power > 0.01f;
         }
 
         Color StateColor()
         {
             if (guard == null) return flock.Docked ? charging : flock.Threatened ? suspicious : patrol;
-            var state = guard.FSM != null ? guard.FSM.Current : null;
-            if (state == guard.Chase) return chase;
-            if (state == guard.Search) return search;
-            if (state == guard.Suspicious) return suspicious;
-            return patrol;
+            var state = guard.FSM.Current;
+            return state == guard.Chase ? chase : state == guard.Search ? search : state == guard.Suspicious ? suspicious : patrol;
         }
     }
 }
