@@ -12,9 +12,7 @@ namespace Bekci.Oyun
 
         void OnTriggerEnter(Collider other)
         {
-            if (quest == null || !quest.IsActive) return;
-            if (other.GetComponentInParent<PlayerController>() == null) return;
-            quest.OnObjectiveReached(this);
+            if (quest != null && other.GetComponentInParent<PlayerController>() != null) quest.OnObjectiveReached(this);
         }
     }
 }

@@ -35,19 +35,10 @@ namespace Bekci.Oyun
         protected override void Update()
         {
             base.Update();
-            if (!IsActive || !TimerRunning || thief == null || PlayerController.Instance == null) return;
-            Vector3 d = thief.transform.position - PlayerController.Instance.transform.position;
-            d.y = 0f;
-            if (d.magnitude <= catchDistance) OnObjectiveReached(thief);
+            if (IsActive && TimerRunning && thief != null && thief.DistanceToPlayer <= catchDistance) OnObjectiveReached(thief);
         }
 
-        public override string StatusLine
-        {
-            get
-            {
-                if (!TimerRunning || thief == null) return base.StatusLine;
-                return base.StatusLine + (thief.IsVisible ? "   Hırsız: görünüyor!" : "   Hırsız: gözden kayboldu");
-            }
-        }
+        public override string StatusLine => base.StatusLine +
+            (!TimerRunning || thief == null ? "" : thief.IsVisible ? "   Hırsız: görünüyor!" : "   Hırsız: gözden kayboldu");
     }
 }

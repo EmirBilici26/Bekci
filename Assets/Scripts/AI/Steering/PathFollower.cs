@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Bekci.AI
 {
     /// <summary>
-    /// Yol takibi: ara noktalara Seek, son noktaya Arrive (son noktada yavaşlayarak durur).
+    /// A* yolunu ister ve takip eder: ara noktalara Seek, son noktaya Arrive (yavaşlayarak durur).
     /// Inspector'dan ayarlanabilsin diye Serializable düz sınıf; sahibi olan NPC tutar.
     /// </summary>
     [System.Serializable]
@@ -18,20 +18,20 @@ namespace Bekci.AI
         [Min(0.01f)] public float arriveTolerance = 0.3f;
 
         readonly List<Vector3> points = new List<Vector3>();
-        int index;
+        int index; // sıradaki nokta
 
         public IReadOnlyList<Vector3> Points => points;
-        public int CurrentIndex => index;
         public bool HasPath => points.Count > 0;
         public bool IsFinished { get; private set; } = true;
-        public Vector3 Destination => points.Count > 0 ? points[points.Count - 1] : Vector3.zero;
 
-        public void SetPath(List<Vector3> newPoints)
+        /// <summary>Yol iste. Yol yoksa: directIfNone ise düz çizgide gider, değilse yol boş kalır. Dönen değer: yol bulundu mu?</summary>
+        public bool FindPath(Vector3 from, Vector3 to, bool directIfNone)
         {
-            points.Clear();
-            if (newPoints != null) points.AddRange(newPoints);
-            index = 0;
-            IsFinished = points.Count == 0;
+            Clear();
+            bool found = GridGraph.Instance != null && GridGraph.Instance.FindPath(from, to, points);
+            if (!found && directIfNone) points.Add(to);
+            IsFinished = !HasPath;
+            return found;
         }
 
         public void Clear()
@@ -41,43 +41,28 @@ namespace Bekci.AI
             IsFinished = true;
         }
 
-        /// <summary>Bu kare için steering kuvveti. Yol bittiyse fren kuvveti döner.</summary>
+        /// <summary>Bu kare için steering kuvveti. Yol yoksa fren kuvveti döner.</summary>
         public Vector3 Calculate(Vehicle v)
         {
-            if (points.Count == 0) return SteeringBehaviors.Arrive(v, v.Position, slowingRadius);
-
-            Vector3 pos = v.Position;
-            // Yakın ara noktaları geç (son nokta hariç)
-            while (index < points.Count - 1 && FlatDistance(pos, points[index]) <= waypointRadius)
-                index++;
-
-            bool last = index == points.Count - 1;
-            if (last)
-            {
-                if (FlatDistance(pos, points[index]) <= arriveTolerance) IsFinished = true;
-                return SteeringBehaviors.Arrive(v, points[index], slowingRadius);
-            }
-            return SteeringBehaviors.Seek(v, points[index]);
+            if (!HasPath) return SteeringBehaviors.Arrive(v, v.Position, slowingRadius);
+            int last = points.Count - 1;
+            while (index < last && v.Position.FlatDistance(points[index]) <= waypointRadius) index++; // yakın ara noktaları geç
+            if (index < last) return SteeringBehaviors.Seek(v, points[index]);
+            if (v.Position.FlatDistance(points[last]) <= arriveTolerance) IsFinished = true;
+            return SteeringBehaviors.Arrive(v, points[last], slowingRadius);
         }
 
         /// <summary>Kalan yolu F1 görünümüne çizer.</summary>
         public void DrawDebug(AIDebugDraw draw, Vector3 from, Color color)
         {
-            if (points.Count == 0) return;
+            if (!HasPath) return;
             Vector3 lift = Vector3.up * 0.08f;
-            Vector3 prev = from;
             for (int i = index; i < points.Count; i++)
             {
-                draw.Line(prev + lift, points[i] + lift, color);
-                prev = points[i];
+                draw.Line(from + lift, points[i] + lift, color);
+                from = points[i];
             }
-            draw.Cross(points[points.Count - 1] + lift, 0.3f, color);
-        }
-
-        static float FlatDistance(Vector3 a, Vector3 b)
-        {
-            a.y = 0f; b.y = 0f;
-            return Vector3.Distance(a, b);
+            draw.Cross(from + lift, 0.3f, color);
         }
     }
 }

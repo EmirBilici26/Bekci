@@ -3,6 +3,7 @@ using Bekci.AI;
 using Bekci.NPC;
 using Bekci.Oyun;
 using UnityEngine;
+using static Bekci.EditorTools.Kisa;
 
 namespace Bekci.EditorTools
 {
@@ -23,8 +24,6 @@ namespace Bekci.EditorTools
         public static readonly Kiyafet CirakHirsiz = new Kiyafet
         { key = "Cirak", jacket = "Siyah", trousers = "DuvarUst", shirt = "Beyaz", hair = "Sac", tie = "Kadife" };
 
-        static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
-
         static Transform Joint(string name, Transform parent, Vector3 pos)
         {
             var t = new GameObject(name).transform;
@@ -33,10 +32,10 @@ namespace Bekci.EditorTools
             return t;
         }
 
-        static void Skin(Transform joint, string key, Action<MeshYapici> build)
-        {
-            MuzeSahneKurucu.Attach(joint.gameObject, key, build);
-        }
+        static void Skin(Transform joint, string key, Action<MeshYapici> build) => MuzeSahneKurucu.Attach(joint.gameObject, key, build);
+
+        /// <summary>Drone kollarının yönleri: ön sol, ön sağ, arka sol, arka sağ.</summary>
+        static readonly Vector2[] DroneArms = { V2(-1, 1), V2(1, 1), V2(-1, -1), V2(1, -1) };
 
         /// <summary>Gece bekçisi. Ayak tabanı y = 0, boy yaklaşık 1,9; yüzü +Z'ye bakar.</summary>
         public static void Bekci(Transform root, Kiyafet k)
@@ -51,7 +50,7 @@ namespace Bekci.EditorTools
                 // Telsiz ve anahtarlık
                 b.Round("Siyah", V(-0.215f, 0.07f, 0.02f), V(0.05f, 0.14f, 0.08f), 0.015f, 2);
                 b.Cyl("Siyah", V(-0.215f, 0.13f, 0.0f), V(-0.215f, 0.26f, 0.0f), 0.009f, 0.006f, 6);
-                b.Torus("Pirinc", V(0.2f, 0.05f, 0.08f), 0.03f, 0.007f, Quaternion.Euler(0, 0, 90), 12, 360, 5);
+                b.Torus("Pirinc", V(0.2f, 0.05f, 0.08f), 0.03f, 0.007f, Rot(0, 0, 90), 12, 360, 5);
                 b.Box("Pirinc", V(0.215f, -0.01f, 0.08f), V(0.01f, 0.08f, 0.02f), 0.003f);
             });
 
@@ -63,17 +62,17 @@ namespace Bekci.EditorTools
                 // Gömlek yakası, kravat, düğmeler
                 b.Round(k.shirt, V(0, 0.40f, 0.075f), V(0.17f, 0.13f, 0.15f), 0.04f, 3);
                 b.Box(k.tie, V(0, 0.31f, 0.148f), V(0.055f, 0.20f, 0.02f), 0.008f);
-                b.Box(k.jacket, V(-0.075f, 0.37f, 0.140f), V(0.07f, 0.15f, 0.025f), 0.01f, Quaternion.Euler(0, 0, -20));
-                b.Box(k.jacket, V(0.075f, 0.37f, 0.140f), V(0.07f, 0.15f, 0.025f), 0.01f, Quaternion.Euler(0, 0, 20));
+                b.Box(k.jacket, V(-0.075f, 0.37f, 0.140f), V(0.07f, 0.15f, 0.025f), 0.01f, Rot(0, 0, -20));
+                b.Box(k.jacket, V(0.075f, 0.37f, 0.140f), V(0.07f, 0.15f, 0.025f), 0.01f, Rot(0, 0, 20));
                 for (int i = 0; i < 2; i++) b.Sphere("Pirinc", V(0, 0.05f + i * 0.08f, 0.148f), Vector3.one * 0.026f, 2);
                 // Göğüs cebi + rozet
                 b.Box(k.trousers, V(0.125f, 0.22f, 0.142f), V(0.10f, 0.02f, 0.015f), 0.004f);
-                b.Lathe("Altin", V(-0.125f, 0.27f, 0.135f), new[] { new Vector2(0, 0), new Vector2(0.038f, 0), new Vector2(0.030f, 0.02f), new Vector2(0, 0.026f) }, 6, false, Quaternion.Euler(90, 0, 0));
+                b.Lathe("Altin", V(-0.125f, 0.27f, 0.135f), Profil(0, 0, 0.038f, 0, 0.030f, 0.02f, 0, 0.026f), 6, false, Rot(90, 0, 0));
                 // Apoletler
-                for (int s = -1; s <= 1; s += 2)
+                foreach (int s in Yanlar)
                 {
-                    b.Box("Pirinc", V(s * 0.215f, 0.435f, 0), V(0.10f, 0.022f, 0.12f), 0.008f, Quaternion.Euler(0, 0, -s * 14));
-                    b.Box(k.trousers, V(s * 0.215f, 0.447f, 0), V(0.06f, 0.012f, 0.13f), 0.004f, Quaternion.Euler(0, 0, -s * 14));
+                    b.Box("Pirinc", V(s * 0.215f, 0.435f, 0), V(0.10f, 0.022f, 0.12f), 0.008f, Rot(0, 0, -s * 14));
+                    b.Box(k.trousers, V(s * 0.215f, 0.447f, 0), V(0.06f, 0.012f, 0.13f), 0.004f, Rot(0, 0, -s * 14));
                 }
                 b.Cyl("Ten", V(0, 0.38f, 0.0f), V(0, 0.50f, 0.01f), 0.075f, 0.07f, 12);
                 // Sırt yazısı yerine reflektör şerit: yukarıdan kameradan okunur
@@ -85,18 +84,18 @@ namespace Bekci.EditorTools
             {
                 b.Round("Ten", V(0, 0.18f, 0.0f), V(0.33f, 0.35f, 0.32f), 0.15f, 6);
                 b.Round("Ten", V(0, 0.07f, 0.045f), V(0.22f, 0.14f, 0.22f), 0.07f, 4); // çene
-                for (int s = -1; s <= 1; s += 2)
+                foreach (int s in Yanlar)
                 {
                     b.Sphere("Ten", V(s * 0.165f, 0.16f, -0.01f), V(0.05f, 0.09f, 0.07f), 3);
                     b.Sphere("Beyaz", V(s * 0.070f, 0.185f, 0.145f), V(0.070f, 0.082f, 0.045f), 4);
                     b.Sphere("Siyah", V(s * 0.066f, 0.183f, 0.163f), V(0.036f, 0.048f, 0.022f), 3);
                     b.Sphere("Beyaz", V(s * 0.066f + 0.008f, 0.196f, 0.173f), Vector3.one * 0.011f, 2);
-                    b.Box(k.hair, V(s * 0.072f, 0.240f, 0.158f), V(0.082f, 0.020f, 0.024f), 0.008f, Quaternion.Euler(0, 0, s * -7));
+                    b.Box(k.hair, V(s * 0.072f, 0.240f, 0.158f), V(0.082f, 0.020f, 0.024f), 0.008f, Rot(0, 0, s * -7));
                 }
                 b.Sphere("Ten", V(0, 0.135f, 0.172f), V(0.055f, 0.062f, 0.065f), 3);
                 if (k.moustache)
-                    for (int s = -1; s <= 1; s += 2)
-                        b.Round(k.hair, V(s * 0.040f, 0.090f, 0.165f), V(0.092f, 0.036f, 0.04f), 0.016f, 3, Quaternion.Euler(0, 0, s * -14));
+                    foreach (int s in Yanlar)
+                        b.Round(k.hair, V(s * 0.040f, 0.090f, 0.165f), V(0.092f, 0.036f, 0.04f), 0.016f, 3, Rot(0, 0, s * -14));
                 else
                     // Hafif gülümseme
                     b.Pipe("Kadife", 0.0065f, V(-0.046f, 0.088f, 0.153f), V(-0.022f, 0.074f, 0.157f), V(0.022f, 0.074f, 0.157f), V(0.046f, 0.088f, 0.153f));
@@ -104,11 +103,11 @@ namespace Bekci.EditorTools
                 b.Round(k.hair, V(0, 0.185f, -0.045f), V(0.352f, 0.25f, 0.27f), 0.11f, 5);
 
                 // Şapka: siperlik, bant, geniş tepe, arma
-                b.Lathe("Siyah", V(0, 0.275f, 0), new[] { new Vector2(0.172f, 0), new Vector2(0.186f, 0.005f), new Vector2(0.188f, 0.062f), new Vector2(0.18f, 0.066f) }, 24);
-                b.Lathe("Pirinc", V(0, 0.285f, 0), new[] { new Vector2(0.186f, 0), new Vector2(0.194f, 0.004f), new Vector2(0.194f, 0.014f), new Vector2(0.186f, 0.018f) }, 24);
-                b.Lathe(k.jacket, V(0, 0.335f, 0), new[] { new Vector2(0.18f, 0), new Vector2(0.238f, 0.05f), new Vector2(0.244f, 0.075f), new Vector2(0.225f, 0.098f), new Vector2(0.12f, 0.112f), new Vector2(0, 0.114f) }, 24, true, Quaternion.Euler(-5, 0, 0));
-                b.Round("Siyah", V(0, 0.278f, 0.178f), V(0.29f, 0.022f, 0.17f), 0.01f, 2, Quaternion.Euler(16, 0, 0));
-                b.Lathe("Altin", V(0, 0.36f, 0.205f), new[] { new Vector2(0, 0), new Vector2(0.042f, 0), new Vector2(0.034f, 0.018f), new Vector2(0, 0.024f) }, 5, false, Quaternion.Euler(72, 0, 0));
+                b.Lathe("Siyah", V(0, 0.275f, 0), Profil(0.172f, 0, 0.186f, 0.005f, 0.188f, 0.062f, 0.18f, 0.066f), 24);
+                b.Lathe("Pirinc", V(0, 0.285f, 0), Profil(0.186f, 0, 0.194f, 0.004f, 0.194f, 0.014f, 0.186f, 0.018f), 24);
+                b.Lathe(k.jacket, V(0, 0.335f, 0), Profil(0.18f, 0, 0.238f, 0.05f, 0.244f, 0.075f, 0.225f, 0.098f, 0.12f, 0.112f, 0, 0.114f), 24, true, Rot(-5, 0, 0));
+                b.Round("Siyah", V(0, 0.278f, 0.178f), V(0.29f, 0.022f, 0.17f), 0.01f, 2, Rot(16, 0, 0));
+                b.Lathe("Altin", V(0, 0.36f, 0.205f), Profil(0, 0, 0.042f, 0, 0.034f, 0.018f, 0, 0.024f), 5, false, Rot(72, 0, 0));
             });
 
             Transform[] arm = new Transform[2], fore = new Transform[2], leg = new Transform[2], shin = new Transform[2];
@@ -156,7 +155,7 @@ namespace Bekci.EditorTools
             if (!k.flashlight) return;
             // Işık gövdeye değil köke bağlı: kol sallanınca zemin titremesin
             var lg = Joint("Fener ışığı", root, V(0.28f, 1.15f, 0.45f)).gameObject;
-            lg.transform.localRotation = Quaternion.Euler(14f, -2f, 0f);
+            lg.transform.localRotation = Rot(14f, -2f, 0f);
             var l = lg.AddComponent<Light>();
             l.type = LightType.Spot;
             l.spotAngle = 62f; l.innerSpotAngle = 22f;
@@ -184,18 +183,18 @@ namespace Bekci.EditorTools
                 b.Round("DroneKoyu", V(0, 0.175f, -0.08f), V(0.20f, 0.05f, 0.26f), 0.02f, 3);
                 b.Cyl("DroneKoyu", V(0.06f, 0.18f, -0.18f), V(0.10f, 0.44f, -0.24f), 0.010f, 0.006f, 6);
                 // Müze güvenlik şeridi
-                b.Box("PlastikSari", V(0, 0.19f, 0.09f), V(0.16f, 0.015f, 0.05f), 0.005f, Quaternion.Euler(14, 0, 0));
-                for (int i = 0; i < 4; i++)
+                b.Box("PlastikSari", V(0, 0.19f, 0.09f), V(0.16f, 0.015f, 0.05f), 0.005f, Rot(14, 0, 0));
+                foreach (Vector2 arm in DroneArms)
                 {
-                    float sx = i % 2 == 0 ? -1 : 1, sz = i < 2 ? 1 : -1;
+                    float sx = arm.x, sz = arm.y;
                     Vector3 hub = V(sx * 0.47f, 0.08f, sz * 0.42f);
                     b.Cyl("DroneKoyu", V(sx * 0.2f, 0.02f, sz * 0.18f), hub, 0.040f, 0.028f, 8);
                     b.Torus("DroneBeyaz", hub, 0.235f, 0.024f, null, 24);
                     b.Cyl("DroneKoyu", hub + V(0, -0.05f, 0), hub + V(0, 0.035f, 0), 0.045f, 0.035f, 10);
-                    b.Box("DroneKoyu", hub + V(0, -0.02f, 0), V(0.47f, 0.012f, 0.022f), 0.004f, Quaternion.Euler(0, 45 * sx * sz, 0));
+                    b.Box("DroneKoyu", hub + V(0, -0.02f, 0), V(0.47f, 0.012f, 0.022f), 0.004f, Rot(0, 45 * sx * sz, 0));
                 }
                 // İniş takımı
-                for (int s = -1; s <= 1; s += 2)
+                foreach (int s in Yanlar)
                     b.Pipe("DroneKoyu", 0.014f, V(s * 0.14f, -0.12f, 0.12f), V(s * 0.23f, -0.27f, 0.17f), V(s * 0.23f, -0.27f, -0.17f), V(s * 0.14f, -0.12f, -0.12f));
             });
 
@@ -203,16 +202,16 @@ namespace Bekci.EditorTools
             Skin(eye, "DroneGoz", b =>
             {
                 b.Sphere("DurumIsigi", V(0, 0, 0.015f), V(0.13f, 0.13f, 0.08f), 5);
-                b.Torus("DurumIsigi", V(0, 0, 0.005f), 0.095f, 0.010f, Quaternion.Euler(90, 0, 0), 20, 360, 6);
+                b.Torus("DurumIsigi", V(0, 0, 0.005f), 0.095f, 0.010f, Rot(90, 0, 0), 20, 360, 6);
             });
             Transform strip = Joint("Durum şeridi", body, Vector3.zero);
             Skin(strip, "DroneSerit", b =>
             {
                 b.Torus("DurumIsigi", V(0, 0.045f, 0), 0.326f, 0.012f, null, 28, 360, 6);
                 b.Sphere("DurumIsigi", V(0.10f, 0.45f, -0.243f), Vector3.one * 0.045f, 3);
-                for (int i = 0; i < 4; i++)
+                foreach (Vector2 arm in DroneArms)
                 {
-                    float sx = i % 2 == 0 ? -1 : 1, sz = i < 2 ? 1 : -1;
+                    float sx = arm.x, sz = arm.y;
                     b.Sphere("DurumIsigi", V(sx * 0.63f, 0.08f, sz * 0.58f), Vector3.one * 0.05f, 3);
                 }
             });
@@ -220,12 +219,12 @@ namespace Bekci.EditorTools
             var rotors = new Transform[4];
             for (int i = 0; i < 4; i++)
             {
-                float sx = i % 2 == 0 ? -1 : 1, sz = i < 2 ? 1 : -1;
+                float sx = DroneArms[i].x, sz = DroneArms[i].y;
                 rotors[i] = Joint($"Pervane {i + 1}", body, V(sx * 0.47f, 0.125f, sz * 0.42f));
                 Skin(rotors[i], "DronePervane", b =>
                 {
-                    b.Box("MetalKoyu", V(0.1f, 0, 0), V(0.2f, 0.008f, 0.04f), 0.003f, Quaternion.Euler(12, 0, 0));
-                    b.Box("MetalKoyu", V(-0.1f, 0, 0), V(0.2f, 0.008f, 0.04f), 0.003f, Quaternion.Euler(-12, 0, 0));
+                    b.Box("MetalKoyu", V(0.1f, 0, 0), V(0.2f, 0.008f, 0.04f), 0.003f, Rot(12, 0, 0));
+                    b.Box("MetalKoyu", V(-0.1f, 0, 0), V(0.2f, 0.008f, 0.04f), 0.003f, Rot(-12, 0, 0));
                     b.Sphere("PlastikSari", V(0, 0.008f, 0), V(0.05f, 0.03f, 0.05f), 3);
                 });
             }
@@ -248,7 +247,7 @@ namespace Bekci.EditorTools
             g.glow = new[] { eye.GetComponent<Renderer>(), strip.GetComponent<Renderer>() };
             if (!lights) return g;
             // Açı görüş konisiyle (90°) aynı: ışığın düştüğü yer drone'un gördüğü yerdir
-            g.scanLight = Lamp("Tarama ışığı", V(0, 0, 0.36f), Quaternion.Euler(12, 0, 0), LightType.Spot, 11f, 30f, 90f);
+            g.scanLight = Lamp("Tarama ışığı", V(0, 0, 0.36f), Rot(12, 0, 0), LightType.Spot, 11f, 30f, 90f);
             g.scanLight.shadows = LightShadows.Hard;
             g.statusLight = Lamp("Durum ışığı", V(0, 0.5f, 0), Quaternion.identity, LightType.Point, 3.5f, 2.5f, 0f);
             return g;

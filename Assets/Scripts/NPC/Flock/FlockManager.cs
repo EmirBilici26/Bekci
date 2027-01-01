@@ -11,7 +11,7 @@ namespace Bekci.NPC
     /// İstasyonun yakınına gelen drone şarj sinyaline yönelir ve park eder.
     /// Komşular FlockGrid ile bulunur.
     /// </summary>
-    public class FlockManager : MonoBehaviour, IAIDebugDrawable, IQuestParticipant
+    public class FlockManager : AIBehaviour, IQuestParticipant
     {
         public FlockDrone[] drones;
         public PlayerController player;
@@ -60,8 +60,6 @@ namespace Bekci.NPC
         readonly HashSet<Vehicle> alarmed = new HashSet<Vehicle>();
 
         void Awake() => grid = new FlockGrid<Vehicle>(neighbourRadius);
-        void OnEnable() => AIDebugView.Register(this);
-        void OnDisable() => AIDebugView.Unregister(this);
 
         void Update()
         {
@@ -92,24 +90,20 @@ namespace Bekci.NPC
             // 2) Her drone için kuvvetleri topla
             NeighbourChecks = 0;
             foreach (FlockDrone d in drones)
-            {
-                if (d.Docked) Park(d);
-                else Steer(d);
-            }
+                if (d.Docked) Park(d); else Steer(d);
         }
 
         void Steer(FlockDrone d)
         {
             Vehicle v = d.Vehicle;
-            float toStation = Flat(station.position - v.Position);
+            float toStation = v.Position.FlatDistance(station.position);
             if (toStation <= dockRadius) { Dock(d); return; }
 
             grid.Query(v.Position, neighbourRadius, neighbours);
             NeighbourChecks += neighbours.Count;
 
             // Telaş bulaşır: yakınında kaçan varsa o da hızlanır, sürü kopmaz
-            bool hurry = d.Threatened;
-            foreach (Vehicle n in neighbours) if (alarmed.Contains(n)) { hurry = true; break; }
+            bool hurry = d.Threatened || neighbours.Exists(alarmed.Contains);
             v.maxSpeed = Mathf.MoveTowards(v.maxSpeed, hurry ? fleeSpeed : calmSpeed, 6f * Time.deltaTime);
 
             v.AddForce(FlockingBehaviors.Separation(v, neighbours, separationRadius) * separationWeight);
@@ -150,14 +144,13 @@ namespace Bekci.NPC
             foreach (FlockDrone d in drones)
             {
                 if (d.Docked) continue;
-                float dist = Flat(d.Vehicle.Position - Centre);
+                float dist = d.Vehicle.Position.FlatDistance(Centre);
                 if (dist > bestD) { bestD = dist; best = d; }
             }
             return best;
         }
 
-        static bool IsNear(FlockDrone d, Vector3 p, float r) => Flat(d.Vehicle.Position - p) <= r;
-        static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
+        static bool IsNear(FlockDrone d, Vector3 p, float r) => d.Vehicle.Position.FlatDistance(p) <= r;
 
         // ---------- IQuestParticipant ----------
         public void ResetToStart()
@@ -178,7 +171,7 @@ namespace Bekci.NPC
         }
 
         // ---------- F1 ----------
-        public void DrawDebug(AIDebugDraw draw)
+        public override void DrawDebug(AIDebugDraw draw)
         {
             if (!Active) return;
             Vector3 lift = Vector3.up * 0.1f;

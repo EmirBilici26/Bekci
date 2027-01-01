@@ -23,8 +23,7 @@ namespace Bekci.EditorTools
             if (mats.TryGetValue(name, out Material m) && m != null) return m;
             // Sahne baştan kurulmadan ekleme yapılıyorsa CreateAll çalışmamıştır: kayıtlı malzemeyi yükle
             m = AssetDatabase.LoadAssetAtPath<Material>($"{MatFolder}/{name}.mat");
-            if (m != null) { mats[name] = m; return m; }
-            throw new Exception($"Malzeme tanımlı değil: {name}");
+            return m != null ? mats[name] = m : throw new Exception($"Malzeme tanımlı değil: {name}");
         }
 
         static Color Hex(string h) { ColorUtility.TryParseHtmlString("#" + h, out Color c); return c; }
@@ -235,6 +234,7 @@ namespace Bekci.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
+        /// <summary>Rengi d oranında aç / koyult.</summary>
         static Color Shade(Color c, float d) => new Color(Mathf.Clamp01(c.r + d * c.r), Mathf.Clamp01(c.g + d * c.g), Mathf.Clamp01(c.b + d * c.b));
 
         static float Hash(int x, int y, int s)
@@ -258,6 +258,7 @@ namespace Bekci.EditorTools
             return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fy);
         }
 
+        /// <summary>Üst üste binen gürültü katmanları (0-1).</summary>
         static float Fbm(float u, float v, int freq, int octaves)
         {
             float sum = 0, amp = 0.5f, norm = 0;
@@ -265,12 +266,14 @@ namespace Bekci.EditorTools
             return sum / norm;
         }
 
+        /// <summary>Mermer damarı.</summary>
         static float Vein(float u, float v, int freq)
         {
             float n = Fbm(u + Fbm(u, v, 4, 3) * 0.25f, v, freq, 5);
             return Mathf.Pow(1f - Mathf.Abs(n - 0.5f) * 2f, 9f);
         }
 
+        /// <summary>Izgara çizgisine w kadar yakınsa 1.</summary>
         static float Edge(float x, float w) { float f = Mathf.Repeat(x, 1f); return f < w || f > 1f - w ? 1f : 0f; }
         static float Line(float u, float v, int nx, int ny, float w) => Mathf.Max(Edge(u * nx, w * nx), Edge(v * ny, w * ny));
 

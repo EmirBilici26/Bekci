@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using Bekci.AI;
@@ -22,16 +21,12 @@ namespace Bekci.Oyun
         [Min(0f)] public float restartDelay = 1.5f;
 
         public Quest Current { get; private set; }
-        public int CurrentIndex { get; private set; } = -1;
         public int CaptureCount { get; private set; }
+        /// <summary>Tamamlanan görevlerin süreleri (bitiş ekranı için).</summary>
         public readonly List<float> questDurations = new List<float>();
         public string Message { get; private set; }
-        public bool AllDone => CurrentIndex >= quests.Length;
 
-        public event Action<Quest> QuestStarted;
-        public event Action<Quest> QuestCompleted;
-        public event Action<Quest> QuestFailed;
-
+        int index; // etkin görevin sırası
         float messageUntil;
         bool restarting;
 
@@ -48,9 +43,9 @@ namespace Bekci.Oyun
             messageUntil = Time.time + seconds;
         }
 
-        void StartQuest(int index)
+        void StartQuest(int next)
         {
-            CurrentIndex = index;
+            index = next;
             if (quests == null || index >= quests.Length)
             {
                 Current = null;
@@ -61,19 +56,18 @@ namespace Bekci.Oyun
             Current.Begin();
             ShowMessage($"{Current.questTitle} başladı", 3f);
             Debug.Log($"[Görev] Başladı: {Current.questTitle}");
-            QuestStarted?.Invoke(Current);
         }
 
         public void CompleteCurrent()
         {
             if (Current == null || restarting) return;
             Quest done = Current;
-            questDurations.Add(Time.time - done.StartTime);
+            float duration = Time.time - done.StartTime;
+            questDurations.Add(duration);
             done.End();
             if (done.exitDoor != null) done.exitDoor.Unlock(true);
-            Debug.Log($"[Görev] Tamamlandı: {done.questTitle} ({Time.time - done.StartTime:0.0} sn)");
-            QuestCompleted?.Invoke(done);
-            StartQuest(CurrentIndex + 1);
+            Debug.Log($"[Görev] Tamamlandı: {done.questTitle} ({duration:0.0} sn)");
+            StartQuest(index + 1);
             ShowMessage($"{done.questTitle} tamamlandı! Kapı açıldı.", 3f);
         }
 
@@ -85,8 +79,16 @@ namespace Bekci.Oyun
             Current.OnFailed();
             Debug.Log($"[Görev] Başarısız: {Current.questTitle} — {reason}");
             ShowMessage($"{reason}\nKayıt noktasından tekrar...", restartDelay + 0.5f);
-            QuestFailed?.Invoke(Current);
             StartCoroutine(RestartRoutine());
+        }
+
+        /// <summary>Oyuncuyu ve yardımcıyı etkin görevin kayıt noktasına taşı.</summary>
+        public void MoveToCheckpoint()
+        {
+            Transform cp = Current != null ? Current.checkpoint : null;
+            if (cp == null) return;
+            if (player != null) player.Teleport(cp.position, cp.rotation);
+            if (companion != null) companion.Teleport(cp.position - cp.forward * 1.5f + cp.right, cp.rotation);
         }
 
         IEnumerator RestartRoutine()
@@ -95,10 +97,7 @@ namespace Bekci.Oyun
             if (player != null) player.InputLocked = true;
             yield return new WaitForSeconds(restartDelay);
 
-            Transform cp = Current.checkpoint;
-            if (cp != null && player != null) player.Teleport(cp.position, cp.rotation);
-            if (cp != null && companion != null)
-                companion.Teleport(cp.position - cp.forward * 1.5f + cp.right * 1f, cp.rotation);
+            MoveToCheckpoint();
             if (player != null) player.InputLocked = false;
             restarting = false;
             Current.Begin();

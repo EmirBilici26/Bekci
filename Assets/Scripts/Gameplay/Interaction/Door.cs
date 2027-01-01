@@ -9,7 +9,7 @@ namespace Bekci.Oyun
     /// Durumu değişince GridGraph'a "bu bölgeyi yeniden tara" der (graf değişti olayı, Y-04).
     /// Bölge kapıları kilitli başlar; görev bitince QuestManager kilidi açar.
     /// </summary>
-    public class Door : MonoBehaviour, IInteractable, IAIDebugDrawable
+    public class Door : AIBehaviour, IInteractable
     {
         public string doorName = "Kapı";
         public bool isOpen;
@@ -24,8 +24,7 @@ namespace Bekci.Oyun
 
         public event Action<Door> Changed;
 
-        Vector3 panelClosedLocal;
-        Vector3 panelOpenLocal;
+        Vector3 panelClosedLocal, panelOpenLocal;
         Bounds worldBounds;
 
         public Vector3 InteractPosition => transform.position;
@@ -50,33 +49,19 @@ namespace Bekci.Oyun
             blocker.enabled = !isOpen;
         }
 
-        void OnEnable()
-        {
-            Interactables.Register(this);
-            AIDebugView.Register(this);
-        }
-
-        void OnDisable()
-        {
-            Interactables.Unregister(this);
-            AIDebugView.Unregister(this);
-        }
+        protected override void OnEnable() { base.OnEnable(); Interactables.All.Add(this); }
+        protected override void OnDisable() { base.OnDisable(); Interactables.All.Remove(this); }
 
         void Update()
         {
-            if (panel == null) return;
-            Vector3 target = isOpen ? panelOpenLocal : panelClosedLocal;
-            panel.localPosition = Vector3.MoveTowards(panel.localPosition, target, animationSpeed * Time.deltaTime);
+            if (panel != null)
+                panel.localPosition = Vector3.MoveTowards(panel.localPosition, isOpen ? panelOpenLocal : panelClosedLocal, animationSpeed * Time.deltaTime);
         }
 
         public void Interact(PlayerController player)
         {
-            if (locked)
-            {
-                QuestManager.Instance?.ShowMessage($"{doorName} kilitli.", 1.5f);
-                return;
-            }
-            SetOpen(!isOpen);
+            if (locked) QuestManager.Instance?.ShowMessage($"{doorName} kilitli.", 1.5f);
+            else SetOpen(!isOpen);
         }
 
         public void SetOpen(bool open)
@@ -95,7 +80,7 @@ namespace Bekci.Oyun
             if (openNow) SetOpen(true);
         }
 
-        public void DrawDebug(AIDebugDraw draw)
+        public override void DrawDebug(AIDebugDraw draw)
         {
             Color c = isOpen ? new Color(0.3f, 1f, 0.3f) : (locked ? new Color(1f, 0.3f, 0.3f) : new Color(1f, 0.7f, 0.2f));
             draw.Label(transform.position + Vector3.up * 3f,

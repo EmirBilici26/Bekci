@@ -4,6 +4,7 @@ using System.Linq;
 using Bekci.Oyun;
 using UnityEditor;
 using UnityEngine;
+using static Bekci.EditorTools.Kisa;
 
 namespace Bekci.EditorTools
 {
@@ -18,10 +19,8 @@ namespace Bekci.EditorTools
 
         class CachedModel { public Mesh mesh; public Material[] materials; }
         static readonly Dictionary<string, CachedModel> models = new Dictionary<string, CachedModel>();
+        static Dictionary<string, Mesh> savedMeshes; // UseSavedModels sonrası: dosyadaki hazır meshler
         static Mesh container;
-
-        static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
-        static Quaternion Rot(float x, float y, float z) => Quaternion.Euler(x, y, z);
 
         static void ResetModels()
         {
@@ -42,9 +41,6 @@ namespace Bekci.EditorTools
                 .GroupBy(m => m.name).ToDictionary(g => g.Key, g => g.First());
         }
 
-        static Dictionary<string, Mesh> savedMeshes;
-        static Mesh LoadSavedMesh(string key) => savedMeshes != null && savedMeshes.TryGetValue(key, out Mesh m) ? m : null;
-
         /// <summary>Modeli objeye takar. Aynı anahtar ikinci kez istenirse aynı mesh paylaşılır.</summary>
         public static void Attach(GameObject go, string key, Action<MeshYapici> build)
         {
@@ -54,8 +50,7 @@ namespace Bekci.EditorTools
                 build(b);
                 m = new CachedModel { mesh = b.Build(key), materials = b.Materials.Select(MuzeMalzemeleri.Get).ToArray() };
                 // Var olan sahneye ekleme yapılırken (Görev 3-4) aynı adlı mesh dosyada varsa onu kullan
-                Mesh saved = LoadSavedMesh(key);
-                if (saved != null) { UnityEngine.Object.DestroyImmediate(m.mesh); m.mesh = saved; }
+                if (savedMeshes != null && savedMeshes.TryGetValue(key, out Mesh saved)) { UnityEngine.Object.DestroyImmediate(m.mesh); m.mesh = saved; }
                 else AssetDatabase.AddObjectToAsset(m.mesh, container);
                 models[key] = m;
             }
@@ -65,11 +60,18 @@ namespace Bekci.EditorTools
 
         static GameObject Obj(string name, Transform parent, Vector3 pos, float yaw, string key, Action<MeshYapici> build, bool isStatic = true)
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            GameObject go = Empty(name, parent, pos, yaw);
             Attach(go, key ?? $"{name} #{models.Count}", build);
             if (isStatic) GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+            return go;
+        }
+
+        /// <summary>Boş obje (dünya konumu ve yönüyle).</summary>
+        static GameObject Empty(string name, Transform parent, Vector3 pos, float yaw = 0f)
+        {
+            var go = new GameObject(name);
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(pos, Rot(0f, yaw, 0f));
             return go;
         }
 
@@ -85,23 +87,21 @@ namespace Bekci.EditorTools
         static float GroundY(float x, float z)
         {
             Physics.SyncTransforms();
-            return Physics.Raycast(new Vector3(x, 10f, z), Vector3.down, out RaycastHit h, 20f, 1 << layerYer) ? h.point.y : 0f;
+            return Physics.Raycast(V(x, 10f, z), Vector3.down, out RaycastHit h, 20f, 1 << layerYer) ? h.point.y : 0f;
         }
 
-        static Vector3 OnGround(float x, float z) => new Vector3(x, GroundY(x, z), z);
+        static Vector3 OnGround(float x, float z) => V(x, GroundY(x, z), z);
 
         // ---------- Duvar ----------
-        static (string lower, string trim) WallTrim(string mat)
+        /// <summary>Duvar malzemesine göre alt kaplama ve pervaz malzemeleri.</summary>
+        static (string lower, string trim) WallTrim(string mat) => mat switch
         {
-            switch (mat)
-            {
-                case "Tugla": return ("BetonKoyu", "MetalKoyu");
-                case "DuvarKagidi": return ("AhsapKoyu", "Pirinc");
-                case "DuvarYosun": return ("Ahsap", "AhsapKoyu");
-                case "DuvarTurkuaz": return ("KumTasi", "Pirinc");
-                default: return ("KoyuMermer", "Altin");
-            }
-        }
+            "Tugla" => ("BetonKoyu", "MetalKoyu"),
+            "DuvarKagidi" => ("AhsapKoyu", "Pirinc"),
+            "DuvarYosun" => ("Ahsap", "AhsapKoyu"),
+            "DuvarTurkuaz" => ("KumTasi", "Pirinc"),
+            _ => ("KoyuMermer", "Altin")
+        };
 
         /// <summary>İki yüzü ayrı temada duvar. negMat: güney / batı yüzü, posMat: kuzey / doğu yüzü. h yalnızca görünen yükseklik (collider hep tam boy).</summary>
         static void Wall(Transform parent, bool alongX, float fixedAt, float from, float to, string negMat, string posMat, float h = WallHeight)
@@ -110,7 +110,7 @@ namespace Bekci.EditorTools
             Vector3 pos = alongX ? V(mid, 0, fixedAt) : V(fixedAt, 0, mid);
             var go = Obj("Duvar", parent, pos, alongX ? 0f : 90f, null, b =>
             {
-                for (int s = -1; s <= 1; s += 2)
+                foreach (int s in Yanlar)
                 {
                     string mat = s < 0 ? negMat : posMat;
                     (string lower, string trim) = WallTrim(mat);
@@ -129,12 +129,19 @@ namespace Bekci.EditorTools
         static void WZ(Transform p, float x, float z1, float z2, string west, string east) => Wall(p, false, x, z1, z2, west, east);
 
         // ---------- Zemin ----------
-        static MeshCollider GroundCollider(GameObject go, Mesh mesh)
+        /// <summary>Objenin üzerinde yürünebilir yapar; mesh verilmezse görünen mesh kullanılır.</summary>
+        static void GroundCollider(GameObject go, Mesh mesh = null)
         {
-            var c = go.AddComponent<MeshCollider>();
-            c.sharedMesh = mesh;
+            go.AddComponent<MeshCollider>().sharedMesh = mesh != null ? mesh : go.GetComponent<MeshFilter>().sharedMesh;
             go.layer = layerYer;
-            return c;
+        }
+
+        /// <summary>Görünen basamaklardan ayrı, düz bir yürüme yüzeyini model dosyasına kaydedip objeye takar.</summary>
+        static void WalkSurface(GameObject go, string name, MeshYapici surface)
+        {
+            Mesh mesh = surface.Build(name + " yürüme yüzeyi");
+            AssetDatabase.AddObjectToAsset(mesh, container);
+            GroundCollider(go, mesh);
         }
 
         /// <summary>Düz zemin; çukurların geleceği dikdörtgenler boş bırakılır.</summary>
@@ -149,12 +156,12 @@ namespace Bekci.EditorTools
                 for (int i = 0; i + 1 < x.Length; i++)
                 for (int j = 0; j + 1 < z.Length; j++)
                 {
-                    var c = new Vector2((x[i] + x[i + 1]) * 0.5f, (z[j] + z[j + 1]) * 0.5f);
+                    var c = V2((x[i] + x[i + 1]) * 0.5f, (z[j] + z[j + 1]) * 0.5f);
                     if (holes.Any(h => h.Contains(c))) continue;
                     b.Quad(mat, V(x[i], 0, z[j]), V(x[i + 1], 0, z[j]), V(x[i + 1], 0, z[j + 1]), V(x[i], 0, z[j + 1]), Vector3.up);
                 }
             });
-            GroundCollider(go, go.GetComponent<MeshFilter>().sharedMesh);
+            GroundCollider(go);
         }
 
         static void Platform(string name, Transform parent, Rect r, float yBottom, float yTop, string top, string side, string trim)
@@ -166,7 +173,7 @@ namespace Bekci.EditorTools
                     b.Box(side, V(0, (yBottom + yTop) * 0.5f - 0.03f, 0), V(r.width - 0.04f, yTop - yBottom - 0.06f, r.height - 0.04f), 0.01f);
                 b.Box(top, V(0, yTop - 0.04f, 0), V(r.width, 0.08f, r.height), 0.015f);
                 if (trim != null)
-                    for (int s = -1; s <= 1; s += 2)
+                    foreach (int s in Yanlar)
                     {
                         b.Box(trim, V(0, yTop - 0.035f, s * (r.height / 2 - 0.02f)), V(r.width + 0.02f, 0.05f, 0.06f), 0.01f);
                         b.Box(trim, V(s * (r.width / 2 - 0.02f), yTop - 0.035f, 0), V(0.06f, 0.05f, r.height + 0.02f), 0.01f);
@@ -223,9 +230,7 @@ namespace Bekci.EditorTools
             });
             var wb = new MeshYapici();
             wb.Quad("x", V(-hw, y0, -hr), V(hw, y0, -hr), V(hw, y1, hr), V(-hw, y1, hr), Vector3.up);
-            Mesh wedge = wb.Build(name + " yürüme yüzeyi");
-            AssetDatabase.AddObjectToAsset(wedge, container);
-            GroundCollider(go, wedge);
+            WalkSurface(go, name, wb);
         }
 
         /// <summary>
@@ -245,7 +250,7 @@ namespace Bekci.EditorTools
                     float o0 = inset * i / n, o1 = inset * (i + 1) / n, w = o1 - o0;
                     float top = Mathf.Lerp(y0, y1, (i + 0.5f) / n) + Mathf.Abs(y1 - y0) / n * 0.2f;
                     float x = hx - o0, z = hz - o0, yc = (low + top) / 2, h = top - low;
-                    for (int s = -1; s <= 1; s += 2)
+                    foreach (int s in Yanlar)
                     {
                         b.Box(mat, V(0, yc, s * (z - w / 2)), V(x * 2, h, w + 0.004f), 0.012f);
                         b.Box(mat, V(s * (x - w / 2), yc, 0), V(w + 0.004f, h, (z - w) * 2), 0.012f);
@@ -264,9 +269,7 @@ namespace Bekci.EditorTools
             Vector3[] q = { V(-ix, y1, -iz), V(ix, y1, -iz), V(ix, y1, iz), V(-ix, y1, iz) };
             for (int i = 0; i < 4; i++) c.Quad("x", o[i], o[(i + 1) % 4], q[(i + 1) % 4], q[i], Vector3.up);
             c.Quad("x", q[0], q[1], q[2], q[3], Vector3.up);
-            Mesh m = c.Build(name + " yürüme yüzeyi");
-            AssetDatabase.AddObjectToAsset(m, container);
-            GroundCollider(go, m);
+            WalkSurface(go, name, c);
         }
 
         /// <summary>Platform kenarı korkuluğu. İnce collider hem düşmeyi hem kenardan tırmanmayı engeller.</summary>
@@ -284,7 +287,7 @@ namespace Bekci.EditorTools
                 for (int i = 0; i <= n; i++)
                 {
                     float t = (float)i / n;
-                    if (style == "tas") m.Lathe(post, P(t, 0), new[] { new Vector2(0.09f, 0), new Vector2(0.09f, 0.06f), new Vector2(0.045f, 0.1f), new Vector2(0.075f, 0.24f), new Vector2(0.04f, 0.38f), new Vector2(0.08f, 0.44f) }, 10, true);
+                    if (style == "tas") m.Lathe(post, P(t, 0), Profil(0.09f, 0, 0.09f, 0.06f, 0.045f, 0.1f, 0.075f, 0.24f, 0.04f, 0.38f, 0.08f, 0.44f), 10, true);
                     else m.Cyl(post, P(t, 0), P(t, h), 0.028f, 0.028f, 8);
                     if (style == "pirinc") m.Sphere(post, P(t, h + 0.04f), Vector3.one * 0.1f, 3);
                 }
@@ -306,10 +309,7 @@ namespace Bekci.EditorTools
         // ---------- Işık ----------
         static Light PointLight(string name, Transform parent, Vector3 pos, string hex, float range, float intensity)
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.position = pos;
-            var l = go.AddComponent<Light>();
+            var l = Empty(name, parent, pos).AddComponent<Light>();
             l.type = LightType.Point;
             ColorUtility.TryParseHtmlString("#" + hex, out Color c);
             l.color = c; l.range = range; l.intensity = intensity;
@@ -339,22 +339,20 @@ namespace Bekci.EditorTools
                 }
                 else
                 {
-                    b.Lathe("Pirinc", V(0, -0.16f, 0.12f), new[] { new Vector2(0, 0), new Vector2(0.03f, 0.02f), new Vector2(0.1f, 0.14f), new Vector2(0.12f, 0.17f) }, 14, true);
+                    b.Lathe("Pirinc", V(0, -0.16f, 0.12f), Profil(0, 0, 0.03f, 0.02f, 0.1f, 0.14f, 0.12f, 0.17f), 14, true);
                     b.Sphere("IsikSicak", V(0, 0.06f, 0.12f), V(0.17f, 0.2f, 0.17f), 5);
                     b.Box("Pirinc", V(0, -0.04f, 0.03f), V(0.09f, 0.28f, 0.05f), 0.02f);
                 }
             });
-            Vector3 dir = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+            Vector3 dir = Rot(0, yaw, 0) * Vector3.forward;
             return PointLight("Lamba ışığı", parent, pos + dir * 0.75f + Vector3.up * 0.1f, hex, 7.5f, intensity);
         }
 
         // ---------- Yazı ----------
         static void FloorLabel(Transform parent, string text, Vector3 pos, float scale)
         {
-            var go = new GameObject("Yazı: " + text);
-            go.transform.SetParent(parent, false);
-            go.transform.position = pos + Vector3.up * 0.03f;
-            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            GameObject go = Empty("Yazı: " + text, parent, pos + Vector3.up * 0.03f);
+            go.transform.rotation = Rot(90f, 0f, 0f);
             var tm = go.AddComponent<TextMesh>();
             tm.text = text;
             tm.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

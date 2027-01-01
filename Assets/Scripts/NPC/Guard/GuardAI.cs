@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Bekci.AI;
 using Bekci.Oyun;
 using UnityEngine;
@@ -19,9 +18,8 @@ namespace Bekci.NPC
     ///  6 Ara → Devriye      : bellek unutuldu
     ///  7 Kovala → yakalama  : görev başarısız
     /// </summary>
-    [RequireComponent(typeof(Vehicle), typeof(Vision), typeof(Hearing))]
-    [RequireComponent(typeof(SensoryMemory))]
-    public class GuardAI : MonoBehaviour, IAIDebugDrawable, IQuestParticipant
+    [RequireComponent(typeof(Vehicle), typeof(Vision), typeof(Hearing)), RequireComponent(typeof(SensoryMemory))]
+    public class GuardAI : AIBehaviour, IQuestParticipant
     {
         public string guardName = "Robot";
         public PlayerController player;
@@ -68,10 +66,8 @@ namespace Bekci.NPC
         // Durumların kullandığı paylaşılan veriler
         [System.NonSerialized] public int patrolIndex;
         [System.NonSerialized] public Vector3 investigatePoint;
-        [System.NonSerialized] public float stateTimer;
-        [System.NonSerialized] public float repathTimer;
+        [System.NonSerialized] public float stateTimer, repathTimer;
 
-        readonly List<Vector3> pathBuffer = new List<Vector3>();
         Vector3 startPosition;
         Quaternion startRotation;
         bool pendingNoise;
@@ -83,7 +79,7 @@ namespace Bekci.NPC
             Vision = GetComponent<Vision>();
             Hearing = GetComponent<Hearing>();
             Memory = GetComponent<SensoryMemory>();
-            FSM = new StateMachine<GuardAI>(this) { ownerName = guardName };
+            FSM = new StateMachine<GuardAI>(this, guardName);
             startPosition = transform.position;
             startRotation = transform.rotation;
             Active = activeOnStart;
@@ -94,27 +90,15 @@ namespace Bekci.NPC
             }
         }
 
-        void OnEnable()
-        {
-            Hearing.Heard += OnHeard;
-            AIDebugView.Register(this);
-        }
+        protected override void OnEnable() { base.OnEnable(); Hearing.Heard += OnHeard; }
+        protected override void OnDisable() { base.OnDisable(); Hearing.Heard -= OnHeard; }
 
-        void OnDisable()
-        {
-            Hearing.Heard -= OnHeard;
-            AIDebugView.Unregister(this);
-        }
-
-        void Start()
-        {
-            if (Active && FSM.Current == null) FSM.ChangeState(Patrol, "başlangıç");
-        }
+        void Start() { if (Active && FSM.Current == null) FSM.ChangeState(Patrol, "başlangıç"); }
 
         void OnHeard(NoiseEvent e)
         {
             if (!Active) return;
-            Memory.RecordHeard(e.position);
+            Memory.Record(e.position, SenseType.Sound);
             pendingNoise = true;
             pendingNoisePosition = e.position;
         }
@@ -122,32 +106,25 @@ namespace Bekci.NPC
         void Update()
         {
             if (!Active) return;
-            if (SeesPlayer) Memory.RecordSeen(player.transform.position);
+            if (SeesPlayer) Memory.Record(player.transform.position, SenseType.Sight);
             FSM.Update();
         }
 
         // ---------- Durumların kullandığı sorgular ----------
         public bool SeesPlayer => Vision.CanSeeTarget;
 
-        public float DistanceToPlayer
-        {
-            get
-            {
-                Vector3 d = player.transform.position - transform.position;
-                d.y = 0f;
-                return d.magnitude;
-            }
-        }
+        public float DistanceToPlayer => transform.position.FlatDistance(player.transform.position);
 
         /// <summary>Net görüş: yeterince uzun süre ya da çok yakından görmek.</summary>
         public bool HasClearSight => SeesPlayer && (Vision.TimeVisible >= confirmSightTime || DistanceToPlayer <= closeSightDistance);
 
+        /// <summary>Duyulup henüz işlenmemiş ses var mı? Varsa işlenmiş sayılır.</summary>
         public bool ConsumeNoise(out Vector3 position)
         {
             position = pendingNoisePosition;
-            if (!pendingNoise) return false;
+            bool had = pendingNoise;
             pendingNoise = false;
-            return true;
+            return had;
         }
 
         // ---------- Durumların kullandığı eylemler ----------
@@ -155,19 +132,11 @@ namespace Bekci.NPC
 
         public void SetSpeed(float speed) => Vehicle.maxSpeed = speed;
 
-        public bool MoveTo(Vector3 destination)
+        /// <summary>Hedefe A* yolu hesapla (yol yoksa düz git).</summary>
+        public void MoveTo(Vector3 destination)
         {
             repathTimer = repathInterval;
-            if (GridGraph.Instance != null && GridGraph.Instance.FindPath(transform.position, destination, pathBuffer))
-            {
-                follower.SetPath(pathBuffer);
-                return true;
-            }
-            // Graf yoksa / yol yoksa düz git
-            pathBuffer.Clear();
-            pathBuffer.Add(destination);
-            follower.SetPath(pathBuffer);
-            return false;
+            follower.FindPath(transform.position, destination, true);
         }
 
         /// <summary>Yolu takip et. Yol bittiyse true.</summary>
@@ -222,19 +191,17 @@ namespace Bekci.NPC
         }
 
         // ---------- F1 ----------
-        public void DrawDebug(AIDebugDraw draw)
+        public override void DrawDebug(AIDebugDraw draw)
         {
             Color c = StateColor();
             follower.DrawDebug(draw, transform.position, c);
             string state = Active ? (FSM.Current != null ? FSM.Current.Name : "—") : (FSM.Current == null ? "Beklemede" : "Kapalı");
-            string last = FSM.History.Count > 0 ? "\n" + FSM.History[FSM.History.Count - 1] : "";
             string sight = SeesPlayer ? $"\ngörüyor {Vision.TimeVisible:0.0}/{confirmSightTime:0.0} sn" : "";
-            draw.Label(transform.position + Vector3.up * 2.6f, $"{guardName}: {state}{sight}{last}", c);
+            draw.Label(transform.position + Vector3.up * 2.6f, $"{guardName}: {state}{sight}\n{FSM.LastTransition}".TrimEnd(), c);
 
             if (patrolPoints != null && Active)
-                for (int i = 0; i < patrolPoints.Length; i++)
-                    if (patrolPoints[i] != null)
-                        draw.Square(patrolPoints[i].position + Vector3.up * 0.06f, 0.5f, new Color(c.r, c.g, c.b, 0.5f));
+                foreach (Transform p in patrolPoints)
+                    if (p != null) draw.Square(p.position + Vector3.up * 0.06f, 0.5f, new Color(c.r, c.g, c.b, 0.5f));
         }
 
         Color StateColor()

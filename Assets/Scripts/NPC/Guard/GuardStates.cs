@@ -55,11 +55,7 @@ namespace Bekci.NPC
         public override void Execute(GuardAI g)
         {
             // 3: net görüş → Kovala
-            if (g.HasClearSight)
-            {
-                g.ChangeState(g.Chase, "net görüş");
-                return;
-            }
+            if (g.HasClearSight) { g.ChangeState(g.Chase, "net görüş"); return; }
 
             // Görmeye devam ediyorsa ya da yeni ses geldiyse hedef noktayı güncelle
             g.repathTimer -= Time.deltaTime;
@@ -97,11 +93,7 @@ namespace Bekci.NPC
         public override void Execute(GuardAI g)
         {
             // 7: yakalama → görev başarısız
-            if (g.DistanceToPlayer <= g.catchDistance)
-            {
-                g.CatchPlayer();
-                return;
-            }
+            if (g.DistanceToPlayer <= g.catchDistance) { g.CatchPlayer(); return; }
 
             if (g.SeesPlayer)
             {
@@ -131,20 +123,12 @@ namespace Bekci.NPC
         public override void Execute(GuardAI g)
         {
             // 5: yeniden gördü → Kovala
-            if (g.SeesPlayer)
-            {
-                g.ChangeState(g.Chase, "yeniden gördü");
-                return;
-            }
+            if (g.SeesPlayer) { g.ChangeState(g.Chase, "yeniden gördü"); return; }
             // Yeni ses bellek konumunu güncelledi: oraya git
             if (g.ConsumeNoise(out _)) g.MoveTo(g.Memory.LastSensedPosition);
 
             // 6: bellek unutuldu → Devriye
-            if (!g.Memory.HasMemory)
-            {
-                g.ChangeState(g.Patrol, "bellek unutuldu");
-                return;
-            }
+            if (!g.Memory.HasMemory) { g.ChangeState(g.Patrol, "bellek unutuldu"); return; }
 
             if (g.FollowPath()) g.LookAround();
         }

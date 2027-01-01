@@ -1,15 +1,45 @@
 using System.Collections.Generic;
 using UnityEngine;
+using static Bekci.EditorTools.Kisa;
 
 namespace Bekci.EditorTools
 {
+    /// <summary>Editör betiklerinin ortak kısaltmaları (using static ile kullanılır).</summary>
+    public static class Kisa
+    {
+        /// <summary>Bir şeyin iki yanı: foreach (int s in Yanlar) x = s * genişlik.</summary>
+        public static readonly int[] Yanlar = { -1, 1 };
+
+        public static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
+        public static Vector2 V2(float x, float y) => new Vector2(x, y);
+        public static Quaternion Rot(float x, float y, float z) => Quaternion.Euler(x, y, z);
+        public static Rect R(float x0, float z0, float x1, float z1) => Rect.MinMaxRect(x0, z0, x1, z1);
+
+        /// <summary>Torna profili: yarıçap, yükseklik, yarıçap, yükseklik...</summary>
+        public static Vector2[] Profil(params float[] xy)
+        {
+            var points = new Vector2[xy.Length / 2];
+            for (int i = 0; i < points.Length; i++) points[i] = new Vector2(xy[i * 2], xy[i * 2 + 1]);
+            return points;
+        }
+
+        /// <summary>Açının (radyan) yatay düzlemdeki birim yönü.</summary>
+        public static Vector3 Yon(float a) => new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+    }
+
     /// <summary>
     /// Kodla low-poly model kurar: yuvarlatılmış kutu, torna, boru, halka, kaya. Her malzeme ayrı alt mesh olur.
     /// UV'ler dünya ölçeğindedir (1 birim = 1 UV); dokular objeden objeye aynı büyüklükte görünür.
     /// </summary>
     public class MeshYapici
     {
-        class Part { public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>(); public readonly List<int> t = new List<int>(); }
+        /// <summary>Tek malzemenin köşeleri (v), normalleri (n), UV'leri ve üçgenleri (t).</summary>
+        class Part
+        {
+            public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();
+            public readonly List<Vector2> uv = new List<Vector2>();
+            public readonly List<int> t = new List<int>();
+        }
 
         readonly Dictionary<string, Part> parts = new Dictionary<string, Part>();
         readonly List<string> order = new List<string>();
@@ -50,6 +80,9 @@ namespace Bekci.EditorTools
             p.t.Add(a); p.t.Add(b); p.t.Add(c);
         }
 
+        /// <summary>Dörtgen: iki üçgen.</summary>
+        static void Face(Part p, int a, int b, int c, int d) { Tri(p, a, b, c); Tri(p, a, c, d); }
+
         public MeshYapici Tri(string mat, Vector3 a, Vector3 b, Vector3 c, Vector3 facing)
         {
             Part p = Get(mat);
@@ -80,7 +113,7 @@ namespace Bekci.EditorTools
             {
                 int ua = (axis + 1) % 3, va = (axis + 2) % 3;
                 List<float> us = Coords(h[ua], r, seg), vs = Coords(h[va], r, seg);
-                for (int side = -1; side <= 1; side += 2)
+                foreach (int side in Yanlar)
                 {
                     int start = p.v.Count;
                     foreach (float v in vs)
@@ -97,8 +130,7 @@ namespace Bekci.EditorTools
                     for (int x = 0; x + 1 < w; x++)
                     {
                         int i = start + y * w + x;
-                        Tri(p, i, i + 1, i + w + 1);
-                        Tri(p, i, i + w + 1, i + w);
+                        Face(p, i, i + 1, i + w + 1, i + w);
                     }
                 }
             }
@@ -131,17 +163,14 @@ namespace Bekci.EditorTools
                 int start = p.v.Count;
                 for (int s = 0; s <= seg; s++)
                 {
-                    float ang = s * Mathf.PI * 2f / seg;
-                    var d = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
-                    float u = (float)s / seg;
+                    Vector3 d = Yon(s * Mathf.PI * 2f / seg);
                     Vert(p, pos + q * (d * a.x + Vector3.up * a.y), q * (d * na.x + Vector3.up * na.y));
                     Vert(p, pos + q * (d * b.x + Vector3.up * b.y), q * (d * nb.x + Vector3.up * nb.y));
                 }
                 for (int s = 0; s < seg; s++)
                 {
                     int k = start + s * 2;
-                    Tri(p, k, k + 1, k + 3);
-                    Tri(p, k, k + 3, k + 2);
+                    Face(p, k, k + 1, k + 3, k + 2);
                 }
             }
             return this;
@@ -160,7 +189,7 @@ namespace Bekci.EditorTools
             if (rb < 0f) rb = ra;
             float len = Vector3.Distance(a, b);
             if (len < 1e-5f) return this;
-            return Lathe(mat, a, new[] { new Vector2(0, 0), new Vector2(ra, 0), new Vector2(rb, len), new Vector2(0, len) }, seg, false,
+            return Lathe(mat, a, Profil(0, 0, ra, 0, rb, len, 0, len), seg, false,
                 Quaternion.FromToRotation(Vector3.up, (b - a) / len));
         }
 
@@ -182,8 +211,7 @@ namespace Bekci.EditorTools
             int start = p.v.Count;
             for (int i = 0; i <= seg; i++)
             {
-                float a = arc * Mathf.Deg2Rad * i / seg;
-                var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Vector3 d = Yon(arc * Mathf.Deg2Rad * i / seg);
                 for (int j = 0; j <= tubeSeg; j++)
                 {
                     float b = j * Mathf.PI * 2f / tubeSeg;
@@ -196,8 +224,7 @@ namespace Bekci.EditorTools
             for (int j = 0; j < tubeSeg; j++)
             {
                 int k = start + i * w + j;
-                Tri(p, k, k + 1, k + w + 1);
-                Tri(p, k, k + w + 1, k + w);
+                Face(p, k, k + 1, k + w + 1, k + w);
             }
             return this;
         }
@@ -219,9 +246,9 @@ namespace Bekci.EditorTools
             float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
             var vs = new List<Vector3>
             {
-                new Vector3(-1,t,0), new Vector3(1,t,0), new Vector3(-1,-t,0), new Vector3(1,-t,0),
-                new Vector3(0,-1,t), new Vector3(0,1,t), new Vector3(0,-1,-t), new Vector3(0,1,-t),
-                new Vector3(t,0,-1), new Vector3(t,0,1), new Vector3(-t,0,-1), new Vector3(-t,0,1)
+                V(-1,t,0), V(1,t,0), V(-1,-t,0), V(1,-t,0),
+                V(0,-1,t), V(0,1,t), V(0,-1,-t), V(0,1,-t),
+                V(t,0,-1), V(t,0,1), V(-t,0,-1), V(-t,0,1)
             };
             for (int i = 0; i < vs.Count; i++) vs[i] = vs[i].normalized;
             var fs = new List<int> { 0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8, 3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1 };
@@ -262,15 +289,14 @@ namespace Bekci.EditorTools
             int start = p.v.Count;
             for (int s = 0; s <= seg; s++)
             {
-                float a = s * Mathf.PI * 2f / seg;
-                Vector3 d = q * new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Vector3 d = q * Yon(s * Mathf.PI * 2f / seg);
                 Vert(p, bottom + d * rBottom, d, new Vector2((float)s / seg, 0f));
                 Vert(p, top + d * rTop, d, new Vector2((float)s / seg, 1f));
             }
             for (int s = 0; s < seg; s++)
             {
                 int k = start + s * 2;
-                Tri(p, k, k + 1, k + 3); Tri(p, k, k + 3, k + 2);
+                Face(p, k, k + 1, k + 3, k + 2);
             }
             return this;
         }

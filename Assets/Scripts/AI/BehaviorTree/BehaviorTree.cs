@@ -11,13 +11,13 @@ namespace Bekci.AI.BT
     /// </summary>
     public abstract class Node
     {
-        public readonly string name;
+        readonly string name;
         protected Node(string name) { this.name = name; }
 
         /// <summary>trace: bu karede çalışan düğümlerin adı (F1 görünümü için). null olabilir.</summary>
         public NodeStatus Tick(List<string> trace)
         {
-            int mark = trace != null ? trace.Count : 0;
+            int mark = trace?.Count ?? 0;
             trace?.Add(name);
             NodeStatus s = OnTick(trace);
             if (s == NodeStatus.Failure) trace?.RemoveRange(mark, trace.Count - mark); // denenip olmayan dal gösterilmez
@@ -27,52 +27,48 @@ namespace Bekci.AI.BT
         protected abstract NodeStatus OnTick(List<string> trace);
     }
 
-    /// <summary>Çocukları sırayla dener; Failure dönmeyen ilk çocukta durur ("veya").</summary>
-    public class Selector : Node
+    /// <summary>Çocukları sırayla çalıştırır; passOn dışında bir sonuç veren ilk çocukta durur.</summary>
+    public abstract class Composite : Node
     {
+        readonly NodeStatus passOn;
         readonly Node[] children;
-        public Selector(string name, params Node[] children) : base(name) { this.children = children; }
+        protected Composite(string name, NodeStatus passOn, Node[] children) : base(name) { this.passOn = passOn; this.children = children; }
 
         protected override NodeStatus OnTick(List<string> trace)
         {
             foreach (Node c in children)
             {
                 NodeStatus s = c.Tick(trace);
-                if (s != NodeStatus.Failure) return s;
+                if (s != passOn) return s;
             }
-            return NodeStatus.Failure;
+            return passOn;
         }
     }
 
-    /// <summary>Çocukları sırayla çalıştırır; Success dönmeyen ilk çocukta durur ("ve").</summary>
-    public class Sequence : Node
+    /// <summary>"Veya": Failure dönmeyen ilk çocukta durur.</summary>
+    public class Selector : Composite
     {
-        readonly Node[] children;
-        public Sequence(string name, params Node[] children) : base(name) { this.children = children; }
-
-        protected override NodeStatus OnTick(List<string> trace)
-        {
-            foreach (Node c in children)
-            {
-                NodeStatus s = c.Tick(trace);
-                if (s != NodeStatus.Success) return s;
-            }
-            return NodeStatus.Success;
-        }
+        public Selector(string name, params Node[] children) : base(name, NodeStatus.Failure, children) { }
     }
 
-    public class Condition : Node
+    /// <summary>"Ve": Success dönmeyen ilk çocukta durur.</summary>
+    public class Sequence : Composite
     {
-        readonly Func<bool> test;
-        public Condition(string name, Func<bool> test) : base(name) { this.test = test; }
-        protected override NodeStatus OnTick(List<string> trace) => test() ? NodeStatus.Success : NodeStatus.Failure;
+        public Sequence(string name, params Node[] children) : base(name, NodeStatus.Success, children) { }
     }
 
+    /// <summary>Yaprak: verilen işi çalıştırır.</summary>
     public class ActionNode : Node
     {
         readonly Func<NodeStatus> run;
         public ActionNode(string name, Func<NodeStatus> run) : base(name) { this.run = run; }
         protected override NodeStatus OnTick(List<string> trace) => run();
+    }
+
+    /// <summary>Yaprak: koşul doğruysa Success, değilse Failure.</summary>
+    public class Condition : ActionNode
+    {
+        public Condition(string name, Func<bool> test) : base(name, () => test() ? NodeStatus.Success : NodeStatus.Failure) { }
     }
 
     /// <summary>Decorator: Success ile Failure'ı değiştirir.</summary>
@@ -117,7 +113,6 @@ namespace Bekci.AI.BT
     {
         readonly Dictionary<string, object> data = new Dictionary<string, object>();
         public void Set<T>(string key, T value) => data[key] = value;
-        public T Get<T>(string key, T fallback = default(T)) => data.TryGetValue(key, out object v) && v is T ? (T)v : fallback;
-        public void Remove(string key) => data.Remove(key);
+        public T Get<T>(string key) => data.TryGetValue(key, out object v) && v is T t ? t : default;
     }
 }

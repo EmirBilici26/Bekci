@@ -10,14 +10,14 @@ namespace Bekci.NPC
     /// Yardımcı bekçi. Karar: davranış ağacı (Y-06, Y-07); hareket: Vehicle + steering + kendi A* yolumuz.
     /// Kök Selector: 1) Uyarı (telsiz)  2) Görev rolü (Görev 1-4)  3) İzle.
     /// Bulanık mantığa bağlı "Müdahale" dalı can sistemiyle birlikte eklenecek (Y-08, Y-15, Y-16).
-    /// Görevde bir rehberlik hedefi varsa (Görev 1): kendi A* yolumuzla önden gider; oyuncu geride kalırsa durup bekler,
-    /// oyuncu yaklaşınca devam eder. Kapı açılıp kapanırsa (graf değişti) yolu yeniden hesaplar.
-    /// Hedef yoksa oyuncuyu Arrive ile izler (oyuncunun biraz arkasındaki noktaya).
-    /// Görev 2: robot yaklaşınca en yakın saklanma yerini işaretler. Görev 3: hırsızın öbür yanına geçip kaçış yolunu
-    /// kapatır, saklanırsa yerini telsizden söyler. Görev 4: ikinci çoban; sürüden kopan drone'u geri sürer.
+    /// Görev 1: hedefe önden gider; oyuncu geride kalırsa durup bekler. Kapı açılıp kapanırsa yolu yeniden hesaplar.
+    /// Görev 2: robot yaklaşınca en yakın saklanma yerini işaretler.
+    /// Görev 3: hırsızın öbür yanına geçip kaçış yolunu kapatır, saklanırsa yerini telsizden söyler.
+    /// Görev 4: ikinci çoban; sürüden kopan drone'u geri sürer.
+    /// Rolü yoksa oyuncuyu Arrive ile izler (biraz arkasındaki noktaya).
     /// </summary>
     [RequireComponent(typeof(Vehicle))]
-    public class CompanionController : MonoBehaviour, IAIDebugDrawable
+    public class CompanionController : AIBehaviour
     {
         public enum Mode { Izle, Rehberlik, Bekle, Vardi, Isaretle, YolKes, Coban }
 
@@ -57,48 +57,34 @@ namespace Bekci.NPC
         public PathFollower follower = new PathFollower();
 
         public Mode CurrentMode { get; private set; } = Mode.Izle;
-        public string Reason { get; private set; } = "";
 
         Vehicle vehicle;
-        readonly List<Vector3> path = new List<Vector3>();
-        Transform currentGuideTarget;
-        bool pathDirty = true;
-        float repathTimer;
-        float lastPathCost;
-        int repathCount;
         Node tree;
         readonly Blackboard board = new Blackboard();
-        readonly List<string> trace = new List<string>();
+        readonly List<string> trace = new List<string>(); // bu karede çalışan BT düğümleri (F1)
+        Transform currentGuideTarget;
         Vector3 goPoint;
+        bool pathDirty = true;
+        float repathTimer, lastPathCost;
+        int repathCount;
+        string reason = "";
+
+        // Kısaltmalar
+        Vector3 Pos => transform.position;
+        Vector3 PlayerPos => player.transform.position;
+        float PlayerDistance => Pos.FlatDistance(PlayerPos);
+        ApprenticeThief Thief => board.Get<ApprenticeThief>("hırsız");
+        FlockManager Flock => board.Get<FlockManager>("sürü");
+        Transform Guide => board.Get<Transform>("hedef");
 
         void Awake()
         {
             vehicle = GetComponent<Vehicle>();
             tree = BuildTree();
-            if (hideMarker != null) hideMarker.gameObject.SetActive(false);
         }
 
-        void OnEnable()
-        {
-            AIDebugView.Register(this);
-            if (GridGraph.Instance != null) GridGraph.Instance.GraphChanged += OnGraphChanged;
-        }
-
-        void Start()
-        {
-            // GridGraph Awake'i OnEnable'dan sonra olmuş olabilir: aboneliği garantiye al
-            if (GridGraph.Instance != null)
-            {
-                GridGraph.Instance.GraphChanged -= OnGraphChanged;
-                GridGraph.Instance.GraphChanged += OnGraphChanged;
-            }
-        }
-
-        void OnDisable()
-        {
-            AIDebugView.Unregister(this);
-            if (GridGraph.Instance != null) GridGraph.Instance.GraphChanged -= OnGraphChanged;
-        }
+        protected override void OnEnable() { base.OnEnable(); GridGraph.GraphChanged += OnGraphChanged; }
+        protected override void OnDisable() { base.OnDisable(); GridGraph.GraphChanged -= OnGraphChanged; }
 
         void OnGraphChanged(Bounds b)
         {
@@ -107,30 +93,24 @@ namespace Bekci.NPC
         }
 
         // ---------- Davranış ağacı ----------
-        Node BuildTree()
-        {
-            return new Selector("Kök",
-                new Sequence("Uyarı",
-                    new Condition("Hırsız saklandı mı?", () => Thief != null && Thief.IsHidden && Thief.CurrentSpot != null),
-                    new Cooldown(radioCooldown, () => Time.time, new ActionNode("Telsizle yerini söyle", ReportThief))),
-                new Selector("Görev rolü",
-                    new Sequence("G1 Rehberlik",
-                        new Condition("Rehberlik hedefi var mı?", () => board.Get<Transform>("hedef") != null),
-                        new ActionNode("Önden git / bekle", () => { UpdateGuide(board.Get<Transform>("hedef")); return NodeStatus.Running; })),
-                    new Sequence("G2 Gizlilik",
-                        new Condition("Robot yakın mı?", RobotNear),
-                        new ActionNode("Saklanma yerini işaretle", MarkHidingSpot)),
-                    new Sequence("G3 Yol kesme",
-                        new Condition("Hırsız kovalanıyor mu?", () => Thief != null),
-                        new ActionNode("Öbür yanına geç", CutOff)),
-                    new Sequence("G4 Çobanlık",
-                        new Condition("Sürü dışarıda mı?", () => Flock != null),
-                        new ActionNode("Kopanı getir / kanadı tut", Herd))),
-                new ActionNode("İzle", () => { UpdateFollow(); return NodeStatus.Running; }));
-        }
-
-        ApprenticeThief Thief => board.Get<ApprenticeThief>("hırsız");
-        FlockManager Flock => board.Get<FlockManager>("sürü");
+        Node BuildTree() => new Selector("Kök",
+            new Sequence("Uyarı",
+                new Condition("Hırsız saklandı mı?", () => Thief != null && Thief.IsHidden && Thief.CurrentSpot != null),
+                new Cooldown(radioCooldown, () => Time.time, new ActionNode("Telsizle yerini söyle", ReportThief))),
+            new Selector("Görev rolü",
+                new Sequence("G1 Rehberlik",
+                    new Condition("Rehberlik hedefi var mı?", () => Guide != null),
+                    new ActionNode("Önden git / bekle", GuidePlayer)),
+                new Sequence("G2 Gizlilik",
+                    new Condition("Robot yakın mı?", RobotNear),
+                    new ActionNode("Saklanma yerini işaretle", MarkHidingSpot)),
+                new Sequence("G3 Yol kesme",
+                    new Condition("Hırsız kovalanıyor mu?", () => Thief != null),
+                    new ActionNode("Öbür yanına geç", CutOff)),
+                new Sequence("G4 Çobanlık",
+                    new Condition("Sürü dışarıda mı?", () => Flock != null),
+                    new ActionNode("Kopanı getir / kanadı tut", Herd))),
+            new ActionNode("İzle", () => { SetMode(Mode.Izle, "görev rolü yok"); Follow(); return NodeStatus.Running; }));
 
         void Update()
         {
@@ -138,26 +118,60 @@ namespace Bekci.NPC
             UpdateBlackboard();
             trace.Clear();
             tree.Tick(trace);
-            if (hideMarker != null && CurrentMode != Mode.Isaretle && hideMarker.gameObject.activeSelf) hideMarker.gameObject.SetActive(false);
+            if (hideMarker != null) hideMarker.gameObject.SetActive(CurrentMode == Mode.Isaretle);
         }
 
         /// <summary>Etkin görevden ağacın okuyacağı verileri yaz.</summary>
         void UpdateBlackboard()
         {
             Quest q = QuestManager.Instance != null ? QuestManager.Instance.Current : null;
-            bool active = q != null && q.IsActive;
-            Transform guide = active ? q.guideTarget : null;
+            if (q != null && !q.IsActive) q = null;
+            Transform guide = q != null ? q.guideTarget : null;
             if (guide != currentGuideTarget)
             {
                 currentGuideTarget = guide;
                 pathDirty = true;
             }
-            board.Set("görev", active ? q : null);
+            board.Set("görev", q);
             board.Set("hedef", guide);
-            ThiefQuest tq = active ? q as ThiefQuest : null;
-            FlockQuest fq = active ? q as FlockQuest : null;
-            board.Set("hırsız", tq != null && tq.TimerRunning ? tq.thief : null);
-            board.Set("sürü", fq != null && fq.TimerRunning ? fq.flock : null);
+            board.Set("hırsız", q is ThiefQuest tq && tq.TimerRunning ? tq.thief : null);
+            board.Set("sürü", q is FlockQuest fq && fq.TimerRunning ? fq.flock : null);
+        }
+
+        // ---------- Görev 1: rehberlik ----------
+        NodeStatus GuidePlayer()
+        {
+            // Bekleme kararı (histerezisli): geride kalırsa dur, yaklaşınca devam et
+            float toPlayer = PlayerDistance;
+            if (CurrentMode == Mode.Bekle)
+            {
+                if (toPlayer <= resumeDistance) SetMode(Mode.Rehberlik, "oyuncu yetişti");
+            }
+            else if (toPlayer > waitDistance && CurrentMode != Mode.Vardi)
+                SetMode(Mode.Bekle, toPlayer > leashDistance ? "oyuncu çok uzakta" : "oyuncu geride kaldı");
+            else if (CurrentMode == Mode.Izle) SetMode(Mode.Rehberlik, "görevin hedefi var");
+
+            Vector3 goal = Guide.position;
+            repathTimer -= Time.deltaTime;
+            if (pathDirty || (CurrentMode == Mode.Rehberlik && !follower.HasPath && repathTimer <= 0f)) Repath(goal);
+
+            switch (CurrentMode)
+            {
+                case Mode.Bekle:
+                    vehicle.AddForce(SteeringBehaviors.Arrive(vehicle, Pos, 1f));
+                    vehicle.FaceTowards(PlayerPos, 360f);
+                    break;
+                case Mode.Rehberlik:
+                    vehicle.AddForce(follower.Calculate(vehicle));
+                    if (follower.IsFinished) SetMode(Mode.Vardi, "hedefe ulaştı");
+                    break;
+                case Mode.Vardi:
+                    vehicle.AddForce(SteeringBehaviors.Arrive(vehicle, goal, followSlowingRadius));
+                    if (vehicle.Speed < 0.2f) vehicle.FaceTowards(PlayerPos, 360f);
+                    if (Pos.FlatDistance(goal) > 2f) SetMode(Mode.Rehberlik, "hedeften uzaklaştı");
+                    break;
+            }
+            return NodeStatus.Running;
         }
 
         // ---------- Görev 2: saklanma yeri işareti ----------
@@ -170,7 +184,7 @@ namespace Bekci.NPC
                 foreach (MonoBehaviour p in q.participants)
                 {
                     if (!(p is GuardAI g) || !g.Active) continue;
-                    float d = FlatDistance(g.transform.position, player.transform.position);
+                    float d = g.DistanceToPlayer;
                     if (d < best) { best = d; nearest = g; }
                 }
             board.Set("robot", nearest);
@@ -180,21 +194,20 @@ namespace Bekci.NPC
         NodeStatus MarkHidingSpot()
         {
             GuardAI robot = board.Get<GuardAI>("robot");
-            if (!HidingSpot.TryFindBest(player.transform.position, robot.transform.position, galleryArea, 10f,
-                    vehicle.obstacleMask, out _, out Vector3 point)) return NodeStatus.Failure;
+            if (!HidingSpot.TryFindBest(PlayerPos, robot.transform.position, galleryArea, 10f, vehicle.obstacleMask, out _, out Vector3 point))
+                return NodeStatus.Failure;
             Follow();
             SetMode(Mode.Isaretle, $"{robot.guardName} yakında");
             if (hideMarker != null)
             {
-                hideMarker.gameObject.SetActive(true);
-                Vector3 to = point + Vector3.up * 0.06f;
                 // Küçük oynamalarda kaysın, başka engele geçince atlasın
+                Vector3 to = point + Vector3.up * 0.06f;
                 hideMarker.position = (hideMarker.position - to).sqrMagnitude > 4f ? to : Vector3.Lerp(hideMarker.position, to, 10f * Time.deltaTime);
             }
             return NodeStatus.Running;
         }
 
-        // ---------- Görev 3: yol kesme ve telsiz ----------
+        // ---------- Görev 3: telsiz ve yol kesme ----------
         NodeStatus ReportThief()
         {
             QuestManager.Instance?.ShowMessage($"Telsiz: Hırsız saklandı! Yeri: {Thief.CurrentSpot.spotName}.", 3f);
@@ -204,44 +217,31 @@ namespace Bekci.NPC
         NodeStatus CutOff()
         {
             Vector3 thief = Thief.transform.position;
-            Vector3 away = thief - player.transform.position;
-            away.y = 0f;
-            Rect r = Thief.area;
-            Vector3 goal = thief + away.normalized * cutOffDistance;
-            goal.x = Mathf.Clamp(goal.x, r.xMin + 1f, r.xMax - 1f);
-            goal.z = Mathf.Clamp(goal.z, r.yMin + 1f, r.yMax - 1f);
             SetMode(Mode.YolKes, "hırsızın öbür yanına");
-            GoTo(goal);
-            return NodeStatus.Running;
+            return GoTo(Thief.area.ClampXZ(thief + (thief - PlayerPos).Flat().normalized * cutOffDistance, 1f));
         }
 
         // ---------- Görev 4: ikinci çoban ----------
         NodeStatus Herd()
         {
-            FlockDrone stray = Flock.FindStray(6f);
             // Kopan varsa: onu sürünün ortasına iten taraf. Yoksa: yan kanadı tut (itmez, dağılmayı önler; sürmek oyuncunun işi).
-            Vector3 subject = stray != null ? stray.transform.position : Flock.Centre;
-            Vector3 pushTo = stray != null ? Flock.Centre : Flock.station.position;
-            Vector3 back = subject - pushTo;
-            back.y = 0f;
-            back = back.normalized;
-            if (stray == null)
+            FlockDrone stray = Flock.FindStray(6f);
+            bool chasing = stray != null;
+            Vector3 subject = chasing ? stray.transform.position : Flock.Centre;
+            Vector3 back = (subject - (chasing ? Flock.Centre : Flock.station.position)).Flat().normalized;
+            if (!chasing)
             {
                 Vector3 side = Vector3.Cross(Vector3.up, back);
-                if (Vector3.Dot(side, player.transform.position - subject) > 0f) side = -side;
+                if (Vector3.Dot(side, PlayerPos - subject) > 0f) side = -side; // oyuncunun olmadığı kanat
                 back = (back + side * 0.8f).normalized;
             }
-            Vector3 goal = subject + back * (stray != null ? 2f : herdDistance + 1.5f);
-            Rect r = Flock.area;
-            goal.x = Mathf.Clamp(goal.x, r.xMin + 0.7f, r.xMax - 0.7f);
-            goal.z = Mathf.Clamp(goal.z, r.yMin + 0.7f, r.yMax - 0.7f);
-            SetMode(Mode.Coban, stray != null ? "kopan drone'u geri sürüyor" : "yan kanadı tutuyor");
-            GoTo(goal);
-            return NodeStatus.Running;
+            SetMode(Mode.Coban, chasing ? "kopan drone'u geri sürüyor" : "yan kanadı tutuyor");
+            return GoTo(Flock.area.ClampXZ(subject + back * (chasing ? 2f : herdDistance + 1.5f), 0.7f));
         }
 
+        // ---------- Yol ----------
         /// <summary>Hareketli hedefe git: yolu belirli aralıkla yenile, sessizce (Console'u doldurma).</summary>
-        void GoTo(Vector3 point)
+        NodeStatus GoTo(Vector3 point)
         {
             repathTimer -= Time.deltaTime;
             if (pathDirty || !follower.HasPath || (repathTimer <= 0f && (point - goPoint).sqrMagnitude > 0.25f))
@@ -249,147 +249,81 @@ namespace Bekci.NPC
                 pathDirty = false;
                 repathTimer = 0.4f;
                 goPoint = point;
-                if (GridGraph.Instance != null && GridGraph.Instance.FindPath(transform.position, point, path)) follower.SetPath(path);
-                else follower.Clear();
+                follower.FindPath(Pos, point, false);
             }
             vehicle.AddForce(follower.Calculate(vehicle));
+            return NodeStatus.Running;
         }
 
-        // ---------- Rehberlik ----------
-        void UpdateGuide(Transform guide)
-        {
-            float toPlayer = FlatDistance(transform.position, player.transform.position);
-
-            // Bekleme kararı (histerezisli): geride kalırsa dur, yaklaşınca devam et
-            if (CurrentMode == Mode.Bekle)
-            {
-                if (toPlayer <= resumeDistance) SetMode(Mode.Rehberlik, "oyuncu yetişti");
-            }
-            else if (toPlayer > waitDistance && CurrentMode != Mode.Vardi)
-            {
-                SetMode(Mode.Bekle, toPlayer > leashDistance ? "oyuncu çok uzakta" : "oyuncu geride kaldı");
-            }
-            else if (CurrentMode == Mode.Izle)
-            {
-                SetMode(Mode.Rehberlik, "görevin hedefi var");
-            }
-
-            repathTimer -= Time.deltaTime;
-            if (pathDirty || (CurrentMode == Mode.Rehberlik && !follower.HasPath && repathTimer <= 0f))
-                Repath(guide.position);
-
-            switch (CurrentMode)
-            {
-                case Mode.Bekle:
-                    vehicle.AddForce(SteeringBehaviors.Arrive(vehicle, transform.position, 1f));
-                    vehicle.FaceTowards(player.transform.position, 360f);
-                    break;
-
-                case Mode.Rehberlik:
-                    vehicle.AddForce(follower.Calculate(vehicle));
-                    if (follower.IsFinished) SetMode(Mode.Vardi, "hedefe ulaştı");
-                    break;
-
-                case Mode.Vardi:
-                    vehicle.AddForce(SteeringBehaviors.Arrive(vehicle, guide.position, followSlowingRadius));
-                    if (vehicle.Speed < 0.2f) vehicle.FaceTowards(player.transform.position, 360f);
-                    if (FlatDistance(transform.position, guide.position) > 2f) SetMode(Mode.Rehberlik, "hedeften uzaklaştı");
-                    break;
-            }
-        }
-
+        /// <summary>Yolu hemen yeniden hesapla ve maliyetini Console'a yaz.</summary>
         void Repath(Vector3 destination)
         {
             pathDirty = false;
             repathTimer = repathInterval;
-            if (GridGraph.Instance == null) return;
-            if (GridGraph.Instance.FindPath(transform.position, destination, path))
+            if (!follower.FindPath(Pos, destination, false))
             {
-                follower.SetPath(path);
-                lastPathCost = GridGraph.Instance.EstimateCost(transform.position, path);
-                repathCount++;
-                Debug.Log($"[Yardımcı] Yol bulundu: {path.Count} nokta, maliyet ≈ {lastPathCost:0.0}, " +
-                          $"açılan düğüm {GridGraph.Instance.LastStats.expanded}");
-            }
-            else
-            {
-                follower.Clear();
                 Debug.LogWarning("[Yardımcı] Hedefe yol yok!");
+                return;
             }
+            lastPathCost = GridGraph.Instance.EstimateCost(Pos, follower.Points);
+            repathCount++;
+            Debug.Log($"[Yardımcı] Yol bulundu: {follower.Points.Count} nokta, maliyet ≈ {lastPathCost:0.0}, " +
+                      $"açılan düğüm {GridGraph.Instance.LastStats.expanded}");
         }
 
         // ---------- İzle ----------
-        void UpdateFollow()
-        {
-            if (CurrentMode != Mode.Izle) SetMode(Mode.Izle, "görev rolü yok");
-            Follow();
-        }
-
         void Follow()
         {
-            Vector3 behind = player.transform.position - player.transform.forward * followDistance;
-            float toTarget = FlatDistance(transform.position, behind);
-            float toPlayer = FlatDistance(transform.position, player.transform.position);
-
-            bool blocked = Physics.Linecast(transform.position + Vector3.up * 0.5f, player.transform.position + Vector3.up * 0.5f,
-                vehicle.obstacleMask, QueryTriggerInteraction.Ignore);
-
-            if (toPlayer > followPathDistance || blocked)
+            float toPlayer = PlayerDistance;
+            if (toPlayer > followPathDistance || Ortak.Blocked(Pos + Vector3.up * 0.5f, PlayerPos + Vector3.up * 0.5f, vehicle.obstacleMask))
             {
                 // Uzak ya da arada duvar var: A* yolu ile oyuncuya git
                 repathTimer -= Time.deltaTime;
-                if (pathDirty || repathTimer <= 0f || !follower.HasPath) Repath(player.transform.position);
+                if (pathDirty || repathTimer <= 0f || !follower.HasPath) Repath(PlayerPos);
                 vehicle.AddForce(follower.Calculate(vehicle));
                 return;
             }
 
             follower.Clear();
-            if (toTarget > followStopRadius && toPlayer > followDistance * 0.75f)
-                vehicle.AddForce(SteeringBehaviors.Arrive(vehicle, behind, followSlowingRadius));
-            else
+            Vector3 behind = PlayerPos - player.transform.forward * followDistance;
+            if (Pos.FlatDistance(behind) > followStopRadius && toPlayer > followDistance * 0.75f)
             {
-                vehicle.AddForce(SteeringBehaviors.Arrive(vehicle, transform.position, 0.5f)); // dur
-                if (vehicle.Speed < 0.2f) vehicle.FaceTowards(player.transform.position + player.transform.forward * 3f, 270f);
+                vehicle.AddForce(SteeringBehaviors.Arrive(vehicle, behind, followSlowingRadius));
+                return;
             }
+            vehicle.AddForce(SteeringBehaviors.Arrive(vehicle, Pos, 0.5f)); // dur
+            if (vehicle.Speed < 0.2f) vehicle.FaceTowards(PlayerPos + player.transform.forward * 3f, 270f);
         }
 
-        void SetMode(Mode m, string reason)
+        void SetMode(Mode m, string why)
         {
             if (CurrentMode == m) return;
-            Debug.Log($"[Yardımcı] {CurrentMode} → {m} ({reason})");
+            Debug.Log($"[Yardımcı] {CurrentMode} → {m} ({why})");
             CurrentMode = m;
+            reason = why;
             pathDirty = true; // eski rolün yolu kullanılmasın
-            Reason = reason;
         }
 
-        static float FlatDistance(Vector3 a, Vector3 b)
+        // ---------- F1 ----------
+        public override void DrawDebug(AIDebugDraw draw)
         {
-            a.y = 0f; b.y = 0f;
-            return Vector3.Distance(a, b);
-        }
-
-        public void DrawDebug(AIDebugDraw draw)
-        {
-            Color c = new Color(0.3f, 1f, 0.5f);
-            follower.DrawDebug(draw, transform.position, c);
+            var c = new Color(0.3f, 1f, 0.5f);
+            follower.DrawDebug(draw, Pos, c);
             string extra = follower.HasPath ? $"\nyol maliyeti ≈ {lastPathCost:0.0} · yeniden yol: {repathCount}" : "";
-            draw.Label(transform.position + Vector3.up * 2.4f, $"Yardımcı: {ModeName(CurrentMode)}\n({Reason}){extra}\nBT: {string.Join(" > ", trace)}", c);
+            draw.Label(Pos + Vector3.up * 2.4f, $"Yardımcı: {ModeName}\n({reason}){extra}\nBT: {string.Join(" > ", trace)}", c);
             if (CurrentMode == Mode.Rehberlik || CurrentMode == Mode.Bekle)
-                draw.Circle(transform.position + Vector3.up * 0.05f, waitDistance, new Color(0.3f, 1f, 0.5f, 0.35f), 32);
+                draw.Circle(Pos + Vector3.up * 0.05f, waitDistance, new Color(0.3f, 1f, 0.5f, 0.35f));
         }
 
-        static string ModeName(Mode m)
+        string ModeName => CurrentMode switch
         {
-            switch (m)
-            {
-                case Mode.Izle: return "İzle (Arrive)";
-                case Mode.Rehberlik: return "Görev rolü: rehberlik";
-                case Mode.Bekle: return "Bekle";
-                case Mode.Isaretle: return "Görev rolü: saklanma yeri işaretliyor";
-                case Mode.YolKes: return "Görev rolü: yol kesme";
-                case Mode.Coban: return "Görev rolü: ikinci çoban";
-                default: return "Hedefte bekliyor";
-            }
-        }
+            Mode.Izle => "İzle (Arrive)",
+            Mode.Rehberlik => "Görev rolü: rehberlik",
+            Mode.Bekle => "Bekle",
+            Mode.Isaretle => "Görev rolü: saklanma yeri işaretliyor",
+            Mode.YolKes => "Görev rolü: yol kesme",
+            Mode.Coban => "Görev rolü: ikinci çoban",
+            _ => "Hedefte bekliyor"
+        };
     }
 }

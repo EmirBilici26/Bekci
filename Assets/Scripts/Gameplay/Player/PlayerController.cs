@@ -10,7 +10,7 @@ namespace Bekci.Oyun
     /// Hareket kameraya göredir (izometrik kamera).
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public class PlayerController : MonoBehaviour, IAIDebugDrawable
+    public class PlayerController : AIBehaviour
     {
         public static PlayerController Instance { get; private set; }
 
@@ -42,14 +42,11 @@ namespace Bekci.Oyun
         public bool InputLocked { get; set; }
 
         CharacterController controller;
-        InputActionMap playerMap;
         InputAction moveAction, sprintAction, interactAction;
         // İvmelenme bu değerden sürdürülür. controller.velocity'den geri okunmamalı: yüksek FPS'te ilk adım
         // minMoveDistance'ın altında kalıp yok sayılır, hız her kare sıfırlanır ve oyuncu hiç kalkamaz.
         Vector3 horizontalVelocity;
-        float verticalSpeed;
-        float noiseTimer;
-        float lastNoiseLogTime = -10f;
+        float verticalSpeed, noiseTimer, lastNoiseLogTime = -10f;
 
         void Awake()
         {
@@ -57,10 +54,9 @@ namespace Bekci.Oyun
             controller = GetComponent<CharacterController>();
             if (actions != null)
             {
-                playerMap = actions.FindActionMap("Player", true);
-                moveAction = playerMap.FindAction("Move", true);
-                sprintAction = playerMap.FindAction("Sprint", true);
-                interactAction = playerMap.FindAction("Interact", true);
+                moveAction = actions.FindAction("Player/Move", true);
+                sprintAction = actions.FindAction("Player/Sprint", true);
+                interactAction = actions.FindAction("Player/Interact", true);
             }
             else Debug.LogError("[Oyuncu] InputActionAsset atanmadı (Assets/Input/PlayerControls.inputactions).");
             if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
@@ -70,18 +66,8 @@ namespace Bekci.Oyun
             if (npcLayer >= 0) Physics.IgnoreLayerCollision(gameObject.layer, npcLayer, true);
         }
 
-        void OnEnable()
-        {
-            playerMap?.Enable();
-            AIDebugView.Register(this);
-        }
-
-        void OnDisable()
-        {
-            playerMap?.Disable();
-            AIDebugView.Unregister(this);
-        }
-
+        protected override void OnEnable() { base.OnEnable(); moveAction?.actionMap.Enable(); }
+        protected override void OnDisable() { base.OnDisable(); moveAction?.actionMap.Disable(); }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
         void Update()
@@ -95,19 +81,18 @@ namespace Bekci.Oyun
             Vector3 forward = Vector3.forward, right = Vector3.right;
             if (cameraTransform != null)
             {
-                forward = cameraTransform.forward; forward.y = 0f; forward.Normalize();
-                right = cameraTransform.right; right.y = 0f; right.Normalize();
+                forward = cameraTransform.forward.Flat().normalized;
+                right = cameraTransform.right.Flat().normalized;
             }
             Vector3 wishDir = forward * input.y + right * input.x;
 
-            float targetSpeed = (wantsSprint ? sprintSpeed : walkSpeed) * wishDir.magnitude;
-            Vector3 targetVelocity = wishDir.sqrMagnitude > 0.0001f ? wishDir.normalized * targetSpeed : Vector3.zero;
+            Vector3 targetVelocity = wishDir * (wantsSprint ? sprintSpeed : walkSpeed);
             horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, targetVelocity, acceleration * dt);
 
             // Yerdeyken aşağı bastır: koşarak rampadan inerken havalanmasın
             verticalSpeed = controller.isGrounded ? -4f : verticalSpeed + gravity * dt;
             controller.Move((horizontalVelocity + Vector3.up * verticalSpeed) * dt);
-            Velocity = new Vector3(controller.velocity.x, 0f, controller.velocity.z);
+            Velocity = controller.velocity.Flat();
 
             if (horizontalVelocity.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(horizontalVelocity), turnSpeed * dt);
@@ -134,14 +119,12 @@ namespace Bekci.Oyun
         void UpdateInteraction()
         {
             Focused = null;
-            float best = interactRange * interactRange;
+            float best = interactRange;
             foreach (var it in Interactables.All)
             {
-                if (it == null || !it.CanInteract) continue;
-                Vector3 d = it.InteractPosition - transform.position;
-                d.y = 0f;
-                float sq = d.sqrMagnitude;
-                if (sq <= best) { best = sq; Focused = it; }
+                if (!it.CanInteract) continue;
+                float d = transform.position.FlatDistance(it.InteractPosition);
+                if (d <= best) { best = d; Focused = it; }
             }
             if (Focused != null && !InputLocked && interactAction != null && interactAction.WasPressedThisFrame())
                 Focused.Interact(this);
@@ -152,12 +135,11 @@ namespace Bekci.Oyun
             controller.enabled = false;
             transform.SetPositionAndRotation(position, rotation);
             controller.enabled = true;
-            Velocity = Vector3.zero;
-            horizontalVelocity = Vector3.zero;
+            Velocity = horizontalVelocity = Vector3.zero;
             verticalSpeed = 0f;
         }
 
-        public void DrawDebug(AIDebugDraw draw)
+        public override void DrawDebug(AIDebugDraw draw)
         {
             draw.Label(transform.position + Vector3.up * 2.3f,
                 IsSprinting ? "Oyuncu: koşuyor (ses!)" : "Oyuncu: yürüyor", IsSprinting ? new Color(1f, 0.6f, 0.2f) : Color.white);

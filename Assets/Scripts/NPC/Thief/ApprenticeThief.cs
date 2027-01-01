@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Bekci.AI;
 using Bekci.Oyun;
 using UnityEngine;
@@ -14,7 +13,7 @@ namespace Bekci.NPC
     /// Hareket: ağırlıklı steering toplamı (Wander / Evade + engelden kaçınma + bölge sınırı), saklanırken A* yolu.
     /// </summary>
     [RequireComponent(typeof(Vehicle))]
-    public class ApprenticeThief : MonoBehaviour, IAIDebugDrawable, IQuestParticipant
+    public class ApprenticeThief : AIBehaviour, IQuestParticipant
     {
         public PlayerController player;
         public Vehicle companion;
@@ -69,12 +68,11 @@ namespace Bekci.NPC
         /// <summary>Bir engelin arkasında ve oyuncunun görüş hattı dışında mı?</summary>
         public bool IsHidden => Active && FSM.Current == Hide && !PlayerHasLine;
 
-        [System.NonSerialized] public float stateTimer;
-        [System.NonSerialized] public float repathTimer;
+        // Durumların paylaştığı sayaçlar ve hedefler
+        [System.NonSerialized] public float stateTimer, repathTimer;
         [System.NonSerialized] public Vector3 hidePoint;
         [System.NonSerialized] public Vector3 wanderTarget = Vector3.forward;
 
-        readonly List<Vector3> pathBuffer = new List<Vector3>();
         Renderer[] renderers;
         float visibleUntil;
         int nextSpawn;
@@ -82,19 +80,12 @@ namespace Bekci.NPC
         void Awake()
         {
             Vehicle = GetComponent<Vehicle>();
-            FSM = new StateMachine<ApprenticeThief>(this) { ownerName = "Çırak hırsız" };
+            FSM = new StateMachine<ApprenticeThief>(this, "Çırak hırsız");
             renderers = GetComponentsInChildren<Renderer>(true);
             Show(false);
         }
 
-        void OnEnable() => AIDebugView.Register(this);
-        void OnDisable() => AIDebugView.Unregister(this);
-
-        void Update()
-        {
-            if (!Active || player == null) return;
-            FSM.Update();
-        }
+        void Update() { if (Active && player != null) FSM.Update(); }
 
         void LateUpdate()
         {
@@ -112,19 +103,10 @@ namespace Bekci.NPC
         }
 
         // ---------- Sorgular ----------
-        public float DistanceToPlayer
-        {
-            get
-            {
-                Vector3 d = player.transform.position - transform.position;
-                d.y = 0f;
-                return d.magnitude;
-            }
-        }
+        public float DistanceToPlayer => transform.position.FlatDistance(player.transform.position);
 
         /// <summary>Oyuncu ile arada engel yok mu?</summary>
-        public bool PlayerHasLine => !Physics.Linecast(player.transform.position + Vector3.up * 1.5f,
-            transform.position + Vector3.up, Vehicle.obstacleMask, QueryTriggerInteraction.Ignore);
+        public bool PlayerHasLine => !Ortak.Blocked(player.transform.position + Vector3.up * 1.5f, transform.position + Vector3.up, Vehicle.obstacleMask);
 
         // ---------- Eylemler ----------
         public void AddAvoidance()
@@ -150,15 +132,7 @@ namespace Bekci.NPC
             return true;
         }
 
-        public void PathTo(Vector3 destination)
-        {
-            if (GridGraph.Instance == null || !GridGraph.Instance.FindPath(transform.position, destination, pathBuffer))
-            {
-                pathBuffer.Clear();
-                pathBuffer.Add(destination);
-            }
-            follower.SetPath(pathBuffer);
-        }
+        public void PathTo(Vector3 destination) => follower.FindPath(transform.position, destination, true);
 
         // ---------- IQuestParticipant ----------
         public void ResetToStart()
@@ -185,21 +159,20 @@ namespace Bekci.NPC
         }
 
         // ---------- F1 ----------
-        public void DrawDebug(AIDebugDraw draw)
+        public override void DrawDebug(AIDebugDraw draw)
         {
             if (!Active) return;
             Color c = FSM.Current == Evade ? new Color(1f, 0.35f, 0.25f) : FSM.Current == Hide ? new Color(0.8f, 0.5f, 1f) : new Color(1f, 0.85f, 0.4f);
             Vector3 p = transform.position + Vector3.up * 0.1f;
-            string last = FSM.History.Count > 0 ? "\n" + FSM.History[FSM.History.Count - 1] : "";
-            draw.Label(transform.position + Vector3.up * 2.4f, $"Çırak hırsız: {FSM.Current.Name}{(IsVisible ? "" : " (görünmüyor)")}{last}", c);
-            draw.Circle(p, FSM.Current == Hide ? hiddenPanicDistance : panicDistance, new Color(c.r, c.g, c.b, 0.5f), 32);
+            draw.Label(transform.position + Vector3.up * 2.4f, $"Çırak hırsız: {FSM.Current.Name}{(IsVisible ? "" : " (görünmüyor)")}\n{FSM.LastTransition}".TrimEnd(), c);
+            draw.Circle(p, FSM.Current == Hide ? hiddenPanicDistance : panicDistance, new Color(c.r, c.g, c.b, 0.5f));
             draw.Cross(p, 0.5f, c);
             draw.Arrow(p, p + Vehicle.Velocity * 0.5f, c);
             if (FSM.Current == Hide) follower.DrawDebug(draw, transform.position, c);
             foreach (HidingSpot s in HidingSpot.All)
             {
                 Vector3 h = s.PointBehind(player.transform.position);
-                if (area.Contains(new Vector2(h.x, h.z))) draw.Square(h + Vector3.up * 0.1f, 0.6f, s == CurrentSpot && FSM.Current == Hide ? c : new Color(0.8f, 0.5f, 1f, 0.4f));
+                if (area.ContainsXZ(h)) draw.Square(h + Vector3.up * 0.1f, 0.6f, s == CurrentSpot && FSM.Current == Hide ? c : new Color(0.8f, 0.5f, 1f, 0.4f));
             }
         }
     }
@@ -216,11 +189,7 @@ namespace Bekci.NPC
 
         public override void Execute(ApprenticeThief t)
         {
-            if (t.DistanceToPlayer < t.panicDistance && t.PlayerHasLine)
-            {
-                t.FSM.ChangeState(t.Evade, "oyuncu yaklaştı");
-                return;
-            }
+            if (t.DistanceToPlayer < t.panicDistance && t.PlayerHasLine) { t.FSM.ChangeState(t.Evade, "oyuncu yaklaştı"); return; }
             t.Vehicle.AddForce(SteeringBehaviors.Wander(t.Vehicle, ref t.wanderTarget, 1.5f, 2.5f, 25f));
             t.AddAvoidance();
         }
@@ -245,16 +214,8 @@ namespace Bekci.NPC
             if (t.stateTimer >= t.minEvadeTime && t.repathTimer <= 0f)
             {
                 t.repathTimer = 0.3f;
-                if (t.DistanceToPlayer > t.hiddenPanicDistance && t.PickHidingSpot())
-                {
-                    t.FSM.ChangeState(t.Hide, "saklanacak yer: " + t.CurrentSpot.spotName);
-                    return;
-                }
-                if (t.DistanceToPlayer > t.panicDistance * 1.6f)
-                {
-                    t.FSM.ChangeState(t.Wander, "tehlike geçti");
-                    return;
-                }
+                if (t.DistanceToPlayer > t.hiddenPanicDistance && t.PickHidingSpot()) { t.FSM.ChangeState(t.Hide, "saklanacak yer: " + t.CurrentSpot.spotName); return; }
+                if (t.DistanceToPlayer > t.panicDistance * 1.6f) { t.FSM.ChangeState(t.Wander, "tehlike geçti"); return; }
             }
             t.AddEvade();
             t.AddAvoidance();
@@ -276,11 +237,7 @@ namespace Bekci.NPC
         public override void Execute(ApprenticeThief t)
         {
             bool line = t.PlayerHasLine;
-            if (line && t.DistanceToPlayer < t.hiddenPanicDistance)
-            {
-                t.FSM.ChangeState(t.Evade, "yeri belli oldu");
-                return;
-            }
+            if (line && t.DistanceToPlayer < t.hiddenPanicDistance) { t.FSM.ChangeState(t.Evade, "yeri belli oldu"); return; }
 
             t.repathTimer -= Time.deltaTime;
             if (t.repathTimer <= 0f)

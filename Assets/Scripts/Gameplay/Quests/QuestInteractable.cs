@@ -15,8 +15,8 @@ namespace Bekci.Oyun
         public string Prompt => prompt;
         public bool CanInteract => quest != null && quest.IsActive;
 
-        void OnEnable() => Interactables.Register(this);
-        void OnDisable() => Interactables.Unregister(this);
+        void OnEnable() => Interactables.All.Add(this);
+        void OnDisable() => Interactables.All.Remove(this);
 
         public void Interact(PlayerController player) => quest.OnObjectiveReached(this);
     }
