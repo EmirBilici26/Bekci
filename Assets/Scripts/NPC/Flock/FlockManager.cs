@@ -38,6 +38,11 @@ namespace Bekci.NPC
         [Min(0f)] public float playerFleeRadius = 5f;
         [Min(0f)] public float companionFleeRadius = 2.5f;
 
+        [Header("Çarpma")]
+        [Tooltip("Oyuncuya bu kadar yaklaşan drone çarpmış sayılır")]
+        [Min(0f)] public float hitDistance = 0.7f;
+        [Min(0f)] public float hitDamage = 8f;
+
         [Header("Ağırlıklar")]
         [Min(0f)] public float separationWeight = 1.6f;
         [Min(0f)] public float alignmentWeight = 0.6f;
@@ -81,6 +86,7 @@ namespace Bekci.NPC
                 d.Threatened = IsNear(d, player.transform.position, playerFleeRadius) ||
                                (companion != null && IsNear(d, companion.Position, companionFleeRadius));
                 if (d.Threatened) alarmed.Add(d.Vehicle);
+                if (Vector3.Distance(d.Vehicle.Position, player.transform.position) <= hitDistance) player.Health.Hit(hitDamage, d.name);
                 grid.Add(d.Vehicle.Position, d.Vehicle);
                 sum += d.Vehicle.Position;
                 free++;

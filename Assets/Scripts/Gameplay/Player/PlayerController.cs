@@ -9,7 +9,7 @@ namespace Bekci.Oyun
     /// Koşan oyuncu belirli aralıklarla ses olayı üretir (NoiseSystem); sessiz yürüyen üretmez.
     /// Hareket kameraya göredir (izometrik kamera).
     /// </summary>
-    [RequireComponent(typeof(CharacterController))]
+    [RequireComponent(typeof(CharacterController), typeof(PlayerHealth))]
     public class PlayerController : AIBehaviour
     {
         public static PlayerController Instance { get; private set; }
@@ -38,6 +38,7 @@ namespace Bekci.Oyun
         public Vector3 Velocity { get; private set; }
         public bool IsSprinting { get; private set; }
         public IInteractable Focused { get; private set; }
+        public PlayerHealth Health { get; private set; }
         /// <summary>Görev başarısızlığı vb. sırasında girdiyi kilitle.</summary>
         public bool InputLocked { get; set; }
 
@@ -52,6 +53,7 @@ namespace Bekci.Oyun
         {
             Instance = this;
             controller = GetComponent<CharacterController>();
+            Health = GetComponent<PlayerHealth>();
             if (actions != null)
             {
                 moveAction = actions.FindAction("Player/Move", true);

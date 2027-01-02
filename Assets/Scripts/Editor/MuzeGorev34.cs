@@ -24,7 +24,10 @@ namespace Bekci.EditorTools
         static readonly Rect FlockArea = R(57.2f, 0.9f, 83, 29);
 
         [MenuItem("Bekci/Görev 3-4'ü sahneye ekle", priority = 1)]
-        public static void AddQuests34Menu()
+        public static void AddQuests34Menu() => AddToScene(AddQuests34, "Görev 3 ve 4 sahneye eklendi.");
+
+        /// <summary>Müze sahnesini (açık değilse) açar, eklemeyi yapar ve kaydeder.</summary>
+        static void AddToScene(System.Action add, string done)
         {
             if (IsPlaying()) return;
             var scene = EditorSceneManager.GetActiveScene();
@@ -35,11 +38,11 @@ namespace Bekci.EditorTools
             }
             EnsureLayers();
             UseSavedModels();
-            AddQuests34();
+            add();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("[Sahne kurucu] Görev 3 ve 4 sahneye eklendi.");
+            Debug.Log("[Sahne kurucu] " + done);
         }
 
         /// <summary>Play sırasında etkin görevi tamamlar ve oyuncuyu sonraki görevin kayıt noktasına taşır (test ve sunum için).</summary>
