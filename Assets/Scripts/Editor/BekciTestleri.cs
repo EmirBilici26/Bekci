@@ -3,6 +3,7 @@ using System.Text;
 using Bekci.AI;
 using Bekci.AI.BT;
 using Bekci.AI.Goap;
+using Bekci.Oyun;
 using UnityEditor;
 using UnityEngine;
 
@@ -61,6 +62,7 @@ namespace Bekci.EditorTools
             GoapTests();
             BehaviorTreeTests();
             FlockAndHideTests();
+            HealthTests();
             string summary = $"Testler: {passed} geçti, {failed} kaldı";
             Debug.Log($"[Test] {summary}\n{log}");
             if (failed > 0) Debug.LogError($"[Test] {failed} test KALDI — ayrıntı yukarıda.");
@@ -270,6 +272,28 @@ namespace Bekci.EditorTools
 
             Vector3 behind = HidingSpot.PointBehind(Vector3.zero, new Vector2(1f, 2f), 0.5f, new Vector3(-10f, 0f, 0f));
             Check((behind - new Vector3(1.5f, 0f, 0f)).magnitude < 0.001f, "Hide noktası engelin öbür yanında", $"{behind}");
+        }
+
+        // ---------------- Can ----------------
+        static void HealthTests()
+        {
+            var go = new GameObject("Can testi") { hideFlags = HideFlags.HideAndDontSave };
+            var h = go.AddComponent<PlayerHealth>();
+            h.hitCooldown = 1000f;
+            bool first = h.Hit(8f, "test"), second = h.Hit(8f, "test");
+            Check(first && !second && h.Value == 92f, "Can: bekleme süresinde ikinci hasar yok sayılıyor", $"({h.Value})");
+            h.hitCooldown = 0f;
+            h.Hit(500f, "test", false);
+            Check(h.Value == 1f, "Can: öldürmeyen hasar en az 1 bırakıyor", $"({h.Value})");
+            h.Hit(500f, "test");
+            Check(h.Value == 0f, "Can: sıfırın altına inmiyor", $"({h.Value})");
+            h.Refill();
+            Check(h.Value == PlayerHealth.Max, "Can: yeniden doluyor", $"({h.Value})");
+            Object.DestroyImmediate(go);
+
+            string Fill(float health) => $"{PlayerHealth.DiamondFill(health, 0):0.00} {PlayerHealth.DiamondFill(health, 1):0.00} {PlayerHealth.DiamondFill(health, 2):0.00}";
+            Check(Fill(100f) == Fill(1000f) && PlayerHealth.DiamondFill(50f, 0) == 1f && Mathf.Approximately(PlayerHealth.DiamondFill(50f, 1), 0.5f) &&
+                  PlayerHealth.DiamondFill(50f, 2) == 0f && PlayerHealth.DiamondFill(0f, 0) == 0f, "Can: elmaslar sağdan boşalıyor", $"(50 can: {Fill(50f)})");
         }
 
         [MenuItem("Bekci/Testler/GOAP plan tablosunu yazdır")]

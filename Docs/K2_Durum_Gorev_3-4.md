@@ -7,7 +7,8 @@ Yol haritasındaki 21–26 Aralık işleri. K1 için: `K1_Durum_17-20_Aralik.md`
 1. `Assets/Scenes/Muze.unity` sahnesini açıp Play'e basın. Görev 3-4 sahneye eklenmiş durumda.
 2. **Bekci > Görev 3-4'ü sahneye ekle**: yalnızca `Görev 3-4 (hırsız, sürü)` grubunu yeniden kurar. Sahnenin geri kalanını silmez; Görev 2 kayıt noktasını, drone hızlarını ve yardımcının birkaç ayarını da günceller.
 3. **Bekci > Testler > Görevi atla (Play sırasında)**: etkin görevi tamamlar, oyuncuyu sonraki görevin başına taşır.
-4. **Bekci > Testler > Tüm testleri çalıştır**: 23 test (A*, GOAP, davranış ağacı, sürü ızgarası, saklanma).
+4. **Bekci > Testler > Tüm testleri çalıştır**: 28 test (A*, GOAP, davranış ağacı, sürü ızgarası, saklanma, can).
+5. **Bekci > Can sistemini sahneye ekle**: yalnızca `Can sistemi` grubunu (elektrikli kablo) yeniden kurar ve oyuncuda yoksa can bileşenini ekler.
 
 ## İş paketleri
 
@@ -24,6 +25,14 @@ Yol haritasındaki 21–26 Aralık işleri. K1 için: `K1_Durum_17-20_Aralik.md`
 | G-04, G-05 | Ayrılma, hizalanma, birleşme; ızgara tabanlı komşu araması | `AI/Flocking/Flocking.cs` |
 | G-06, G-07 | Flee, engelden kaçınma, istasyon, 150 sn | `NPC/Flock/FlockManager.cs`, `FlockQuest.cs` |
 
+## Can sistemi (Y-08'in can kısmı)
+
+- Can 0–100, görevler arasında taşınır; ekranda üç elmas (`PlayerHealth.cs`, `GameHUD.cs`). Elmas başına yaklaşık 33 can.
+- Görev 1: ıslak koridordaki kablo saniyede 5 can götürür ama öldürmez (öğretici bölüm). Güney yarısından hasarsız geçilir (`HasarBolgesi.cs`).
+- Görev 4: çarpan drone 8 can götürür, çarpmalar arası en az 1 sn (`FlockManager`, `hitDistance`, `hitDamage`).
+- Can sıfırlanırsa görev kayıt noktasından tam canla başlar. Yakalanma ve süre dolması canı değiştirmez.
+- Elmas çalınması (−33) Görev 5 ile eklenecek.
+
 ## Görev 2 değişiklikleri
 
 - Drone'un kovalama hızı 5 → 7 (oyuncunun koşması 6,5): açıkta koşarak kurtulunmuyor, görüş hattını kesmek gerekiyor.
@@ -31,7 +40,7 @@ Yol haritasındaki 21–26 Aralık işleri. K1 için: `K1_Durum_17-20_Aralik.md`
 
 ## Eksikler
 
-- Can sistemi ve tehdit listesi (Y-08), bulanık mantık (Y-15, Y-16). Ağaçta bunlara bağlı "Müdahale" dalı yok.
+- Tehdit listesi (Y-08), bulanık mantık (Y-15, Y-16). Ağaçta bunlara bağlı "Müdahale" dalı yok.
 - Görev 5: usta hırsızın sahnedeki hali. GOAP planlayıcısı hazır.
 - Sürü ölçümleri (G-14), YZ mimari diyagramı (Y-12).
 - Süreler, mesafeler ve "10 drone'dan 8'i" koşulu öneridir; hepsi Inspector'dan değişir.

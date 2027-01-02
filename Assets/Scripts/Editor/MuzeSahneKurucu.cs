@@ -166,6 +166,7 @@ namespace Bekci.EditorTools
 
             qm.quests = new[] { q1, q2 };
             AddQuests34();
+            AddHealth();
 
             System.IO.Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);

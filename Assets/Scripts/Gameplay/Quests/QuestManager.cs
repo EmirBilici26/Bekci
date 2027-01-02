@@ -98,7 +98,11 @@ namespace Bekci.Oyun
             yield return new WaitForSeconds(restartDelay);
 
             MoveToCheckpoint();
-            if (player != null) player.InputLocked = false;
+            if (player != null)
+            {
+                player.InputLocked = false;
+                if (player.Health.Value <= 0f) player.Health.Refill(); // can bittiyse tam canla başla
+            }
             restarting = false;
             Current.Begin();
         }
